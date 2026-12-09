@@ -1,0 +1,33 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "assets/fonts/InstrumentSerif-Italic.ttf",
+      "sha1": "9f6aeacf7bb363df778af223e7f81550106840e2"
+    },
+    {
+      "path": "assets/fonts/InstrumentSerif-Regular.ttf",
+      "sha1": "7e84f6353971cc595042cbeef828e96bc74836ad"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-Bold.ttf",
+      "sha1": "24e7141d0db60eccedebc01686e5251f00511ad3"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-ExtraBold.ttf",
+      "sha1": "42f7a7f4130a821d7ac7637e2e89bb6896689312"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-Medium.ttf",
+      "sha1": "e55a957ac2fca6e86b67b501af7fc4fbbf2502a7"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-Regular.ttf",
+      "sha1": "7d1135b33f3a13cab1e2439bceaea65f5ce4fab5"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-SemiBold.ttf",
+      "sha1": "48b0d8fd76116698d7c6ff5e711211419ebbc833"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="BlueMax Capital">
+<defs>
+  <linearGradient id="bmg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#102244"/><stop offset=".62" stop-color="#1854C7"/><stop offset="1" stop-color="#2f8fe0"/></linearGradient>
+  <radialGradient id="bmh" cx=".85" cy=".1" r=".6"><stop offset="0" stop-color="#73C9FF" stop-opacity=".55"/><stop offset="1" stop-color="#73C9FF" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="108" height="108" rx="28" fill="url(#bmg)"/>
+<rect width="108" height="108" rx="28" fill="url(#bmh)"/>
+<rect x="29" y="25" width="13.5" height="58" rx="3.5" fill="#fff"/>
+<path fill="#fff" d="M42.5 25H55A12.75 12.75 0 0 1 55 50.5H42.5V41H55A3.25 3.25 0 0 0 55 34.5H42.5Z"/>
+<path fill="#fff" d="M42.5 50.5H61A16.25 16.25 0 0 1 61 83H42.5V72.5H61A5.75 5.75 0 0 0 61 61H42.5Z"/>
+<path fill="none" stroke="#73C9FF" stroke-width="8" stroke-linecap="round" d="M63 42 81.5 23.5"/>
+<path fill="#73C9FF" d="M90 15V31.5L73.5 15Z"/>
+</svg>
