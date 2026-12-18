@@ -104,7 +104,7 @@ export function LoginScreen({ navigation, route }: Props) {
       <View style={styles.form}>
         <TextField
           ref={userIdRef}
-          label="User ID"
+          label="User ID" 
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="username"
