@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { Amount, EyeToggle, PrivacyProvider, usePrivacy } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
 import { formatMoney, type Money } from '../../lib/money';
@@ -72,9 +73,10 @@ function WalletBody() {
           <Wallet size={13} color={colors.royal} />
           <AppText weight="bold" style={styles.kicker}>My portfolio</AppText>
         </View>
-        <AppText weight="bold" style={styles.heroTitle}>
-          My <AppText serif style={styles.heroAccent}>Wallet</AppText>
-        </AppText>
+        <View style={styles.titleRow}>
+          <AppText weight="bold" style={styles.heroTitle}>My </AppText>
+          <GradientSerif text="Wallet" size={34} />
+        </View>
         <AppText style={styles.heroDesc}>Where your funds are held, and what each balance can be used for.</AppText>
         <View style={styles.heroActions}>
           <EyeToggle />
@@ -246,8 +248,8 @@ const styles = StyleSheet.create({
   },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  heroTitle: { marginTop: 12, fontSize: 32, letterSpacing: -1, color: colors.ink },
-  heroAccent: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 },
+  heroTitle: { fontSize: 32, letterSpacing: -1, color: colors.ink },
   heroDesc: { marginTop: 6, color: colors.muted, fontSize: 15, lineHeight: 22 },
   heroActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 16 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, borderTopWidth: 1, borderTopColor: '#eef1f6' },

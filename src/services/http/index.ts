@@ -1,4 +1,4 @@
-import type { CreatedInvestment, DashboardSummary, DepositAddress, DepositCurrency, DepositPage, DirectPage, EarningPage, EarningSummary, InvestmentDetail, InvestmentPage, LedgerPage, NotificationPage, PackageList, PlanDetails, PlanQuote, RankSnapshot, TeamChild, TeamOverview, TransferConfig, TransferItem, TransferPage, VerifyDepositResult, WalletSummary, WithdrawalConfig, WithdrawalItem, WithdrawalPage, WithdrawalPreview } from '../member';
+import type { CreatedInvestment, DashboardSummary, DepositAddress, DepositCurrency, DepositPage, DirectPage, EarningCyclePage, EarningPage, EarningSummary, InvestmentDetail, InvestmentPage, LedgerPage, NotificationPage, PackageList, PlanDetails, PlanQuote, RankSnapshot, TeamChild, TeamOverview, TransferConfig, TransferItem, TransferPage, VerifyDepositResult, WalletSummary, WithdrawalConfig, WithdrawalItem, WithdrawalPage, WithdrawalPreview } from '../member';
 import { request, setAccessToken } from './client';
 
 const get = (path: string, query?: Record<string, string | number | boolean | null | undefined>) =>
@@ -105,6 +105,7 @@ export const httpApi = {
   earnings: {
     summary: () => get('/earnings/summary') as Promise<EarningSummary[]>,
     list: ({ type, page }: { type?: string; page?: number } = {}) => get('/earnings', { type, page }) as Promise<EarningPage>,
+    cycle: () => get('/earnings/cycle') as Promise<EarningCyclePage>,
   },
   team: {
     overview: () => get('/team/overview') as Promise<TeamOverview>,

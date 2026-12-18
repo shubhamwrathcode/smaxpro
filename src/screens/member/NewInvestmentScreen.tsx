@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import {
-  ArrowRight, CalendarClock, Check, CircleCheck, Coins, Flag, Info, Lock, Minus, Plus, ShieldCheck, Sparkles, Target, TrendingUp, Wallet, Zap,
+  ArrowRight, CalendarClock, Check, CircleCheck, Coins, Flag, Info, Lock, Minus, Plus, ShieldCheck, Sparkles, Target, Wallet, Zap,
 } from 'lucide-react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BrandMark } from '../../components/Brand';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
 import { Checkbox } from '../../components/ui/Checkbox';
 import { config } from '../../config';
-import { formatPercent, titleCase } from '../../lib/format';
+import { cyclePurchaseLocked, cycleStartsNew } from '../../lib/cycle';
+import { formatDate, titleCase } from '../../lib/format';
+import { formatMultiple, packageDays, packageMultiplier, regularDailyCents, targetCents } from '../../lib/roi';
 import { AMOUNT_PATTERN, formatMoney, fromCents, money, toCents, type Money } from '../../lib/money';
 import { invalidate, useQuery } from '../../lib/useQuery';
 import { useMemberNav } from '../../navigation/memberNav';
@@ -52,16 +55,17 @@ function amountInPackage(amount: string, pkg?: PackageDef | null) {
 }
 
 function packageEstimates(amount: string, pkg?: PackageDef | null) {
-  const mult = pkg?.payoutMultiplier ?? pkg?.multiplier;
-  if (!pkg?.dailyRoiPercent || mult == null || !AMOUNT_PATTERN.test(String(amount || '').trim())) return null;
+  const mult = packageMultiplier(pkg);
+  const days = packageDays(pkg);
+  if (mult == null || days == null || !AMOUNT_PATTERN.test(String(amount || '').trim())) return null;
   const principal = toCents(amount);
-  const target = Math.round(principal * Number(mult));
-  const daily = Math.round((target * Math.round(parseFloat(String(pkg.dailyRoiPercent)) * 100)) / 10000);
+  const target = targetCents(principal, mult);
+  const daily = regularDailyCents(target, days);
   return {
     daily: money(fromCents(daily)),
     target: money(fromCents(target)),
-    dailyRoiPercent: String(Number(pkg.dailyRoiPercent).toFixed(2)),
-    multiplier: Number(mult),
+    days,
+    multiplier: mult,
   };
 }
 
@@ -96,6 +100,9 @@ export function NewInvestmentScreen() {
 
   const packagesQ = useQuery(['packages'], () => api.packages.list());
   const walletQ = useQuery(['wallet', 'summary'], () => api.wallet.summary());
+  const cycleQ = useQuery(['earnings', 'cycle'], () => api.earnings.cycle());
+  const cycle = cycleQ.data?.current || null;
+  const purchaseLocked = cyclePurchaseLocked(cycle);
   const packages = useMemo(() => packagesQ.data?.items || [], [packagesQ.data]);
   const selected = packages.find(pkg => pkg.id === packageId) || null;
   const available = walletQ.data?.available || null;
@@ -178,6 +185,7 @@ export function NewInvestmentScreen() {
       const created = await api.investments.create({ packageId, amount: amount.trim() });
       setInvestment(created);
       invalidate('investments', 'dashboard', 'wallet', 'notifications', 'earnings');
+      await cycleQ.refetch();
       await walletQ.refetch();
       setReviewing(false);
     } catch (err) {
@@ -216,23 +224,35 @@ export function NewInvestmentScreen() {
     );
   }
 
-  const maxRoi = Math.max(...packages.map(pkg => Number(pkg.dailyRoiPercent) || 0));
+  const maxMult = Math.max(...packages.map(pkg => packageMultiplier(pkg) || 0));
+  const topCount = packages.filter(pkg => packageMultiplier(pkg) === maxMult).length;
   const amountError = quoteError && quoteError.code !== 'AMOUNT_IN_UNCONFIGURED_BAND' ? errorMessage(quoteError) : undefined;
   const exceedsWallet = !!(quote && available && toCents(quote.amount.amount) > toCents(available.amount));
   const validAmount = !!(selected && AMOUNT_PATTERN.test(amount.trim()));
   const amountLabel = validAmount ? usd(Number(amount)) : '$0';
-  const multiplier = est?.multiplier || Number(selected?.multiplier) || 1;
+  const multiplier = est?.multiplier || packageMultiplier(selected);
+  const weekdays = est?.days || packageDays(selected);
+  const missingTerms = Boolean(selected) && (packageDays(selected) == null || packageMultiplier(selected) == null);
   const range = selected ? sliderRange(selected) : { min: 50, max: 100 };
   const sliderValue = Math.min(range.max, Math.max(range.min, Math.round((Number(amount) || range.min) / 50) * 50));
   const atMin = !!(validAmount && selected && toCents(amount.trim()) <= Math.max(STEP_CENTS, toCents(selected.minAmount.amount)));
   const atMax = !!(validAmount && selected && !isOpen(selected) && toCents(amount.trim()) >= toCents(selected.maxAmount?.amount));
-  const canBuy = Boolean(quote) && !quoting && !exceedsWallet;
+  const canBuy = Boolean(quote) && !quoting && !exceedsWallet && !missingTerms && !purchaseLocked;
+  const capLift = quote ? money(fromCents(toCents(quote?.amount?.amount) * 4)) : null;
   const walletAfter = quote && available && !exceedsWallet ? money(fromCents(toCents(available.amount) - toCents(quote.amount.amount))) : null;
 
   if (investment) {
     const idx = Math.max(0, packages.findIndex(pkg => pkg.id === investment.packageId));
-    const pkg = packages[idx] || selected || { id: '', name: investment.packageName || 'Package', minAmount: investment.amount || { amount: '0.00', currency: 'USD' }, multiplier: investment.multiplier };
-    const doneEst = packageEstimates(String(investment.amount?.amount || amount), pkg);
+    const listed = packages[idx] || selected;
+    const pkg: PackageDef = {
+      ...(listed || { id: '', name: investment?.packageName || 'Package', minAmount: investment?.amount || { amount: '0.00', currency: 'USD' } }),
+      name: investment?.packageName || listed?.name || 'Package',
+      multiplier: packageMultiplier(investment) ?? packageMultiplier(listed) ?? undefined,
+      days: packageDays(investment) ?? packageDays(listed) ?? undefined,
+    };
+    const doneEst = investment?.targetReturn
+      ? { daily: investment?.regularDailyRoi || money('0.00'), target: investment.targetReturn, days: packageDays(pkg) || 0, multiplier: packageMultiplier(pkg) || 0 }
+      : packageEstimates(String(investment?.amount?.amount || amount), pkg);
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.successScroll}>
         <View style={styles.success}>
@@ -241,7 +261,7 @@ export function NewInvestmentScreen() {
           </View>
           <AppText weight="extrabold" style={styles.successTitle}>Package <AppText serif style={styles.successEm}>active!</AppText></AppText>
           <AppText style={styles.successBody}>
-            Your {investment.packageName || pkg.name} of {formatMoney(investment.amount)} was paid from your wallet. Daily credits start after 24 hours.
+            Your {investment?.packageName || pkg?.name} of {formatMoney(investment?.amount)} was paid from your wallet. Credits run Monday through Friday. The first one is the next weekday midnight{investment?.firstRoiDate ? ` (${investment.firstRoiDate})` : ''}. Saturday and Sunday wait until Monday.
           </AppText>
           <View style={styles.receipt}>
             <Row label="Investment ID" value={investment.investmentId || investment.id} />
@@ -272,7 +292,10 @@ export function NewInvestmentScreen() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
           <View style={styles.kicker}><Sparkles size={14} color={colors.royal} /><AppText weight="bold" style={styles.kickerText}>Buy a package</AppText></View>
-          <AppText weight="extrabold" style={styles.h1}>Build your <AppText serif style={styles.em}>investment.</AppText></AppText>
+          <View style={styles.titleRow}>
+            <AppText weight="extrabold" style={styles.h1}>Build your </AppText>
+            <GradientSerif text="investment." size={34} />
+          </View>
           <AppText style={styles.lead}>Three quick steps: pick a package, set your amount, check what you get. Paid from your wallet in one tap.</AppText>
           <View style={styles.walletBox}>
             <View style={styles.walletIcon}><Wallet size={18} color={colors.white} /></View>
@@ -283,6 +306,23 @@ export function NewInvestmentScreen() {
             <Pressable onPress={() => go('/app/deposit')}><AppText weight="bold" style={styles.link}>Add funds</AppText></Pressable>
           </View>
         </View>
+
+        {purchaseLocked && (
+          <Alert tone="warning" title="Purchase locked">The 10-day reinvestment window has ended. An admin must approve another purchase before a new cycle can start.</Alert>
+        )}
+        {cycle?.status === 'reinvest_window' && (
+          <Alert tone="info" title="Reinvestment window">
+            Income reached the 4X cap. A package purchase now starts a new cycle and turns earning back on. The window ends {cycle?.reinvestDeadline ? formatDate(cycle.reinvestDeadline, true) : 'in 10 days'}.
+          </Alert>
+        )}
+        {cycle?.status === 'active' && (
+          <Alert tone="info" title="Current cycle">
+            This purchase joins cycle {cycle?.cycleNumber} and raises the 4X cap by 4 × the amount{capLift ? ` (${formatMoney(capLift)})` : ''}.
+          </Alert>
+        )}
+        {cycle && cycleStartsNew(cycle) && cycle?.canReinvest && cycle?.status !== 'reinvest_window' && (
+          <Alert tone="info" title="New cycle">An admin approved another purchase. The next successful purchase starts a new cycle.</Alert>
+        )}
 
         {packages.length === 0 ? (
           <View style={styles.panel}>
@@ -311,14 +351,14 @@ export function NewInvestmentScreen() {
                       <View style={[styles.tierCheck, on ? checkOn : null]}>
                         {on && <Check size={13} color={colors.white} strokeWidth={3.5} />}
                       </View>
-                      {packages.length > 1 && Number(pkg.dailyRoiPercent) === maxRoi && (
-                        <View style={styles.ribbon}><AppText weight="extrabold" style={styles.ribbonText}>Highest ROI</AppText></View>
+                      {packages.length > 1 && topCount === 1 && packageMultiplier(pkg) === maxMult && (
+                        <View style={styles.ribbon}><AppText weight="extrabold" style={styles.ribbonText}>Highest multiple</AppText></View>
                       )}
-                      <View style={[styles.tierDot, dotOn]}><AppText serif style={styles.tierInitial}>{pkg.name.charAt(0)}</AppText></View>
-                      <AppText weight="extrabold" style={styles.tierName}>{pkg.name}</AppText>
-                      <AppText style={styles.tierRoi}><AppText weight="extrabold" style={roiOn}>{pkg.dailyRoiPercent != null ? formatPercent(pkg.dailyRoiPercent) : '—'}</AppText> daily</AppText>
+                      <View style={[styles.tierDot, dotOn]}><AppText serif style={styles.tierInitial}>{pkg?.name?.charAt(0)}</AppText></View>
+                      <AppText weight="extrabold" style={styles.tierName}>{pkg?.name}</AppText>
+                      <AppText style={styles.tierRoi}><AppText weight="extrabold" style={roiOn}>{formatMultiple(packageMultiplier(pkg))}</AppText> target</AppText>
                       <View style={styles.metaRow}>
-                        <AppText weight="bold" style={styles.meta}>{pkg.multiplier != null ? `${pkg.multiplier}X cap` : 'Cap —'}</AppText>
+                        <AppText weight="bold" style={styles.meta}>{packageDays(pkg) != null ? `${packageDays(pkg)} weekdays` : 'Weekdays not set'}</AppText>
                         <AppText weight="bold" style={styles.meta}>{packageRangeLabel(pkg)}</AppText>
                       </View>
                     </Pressable>
@@ -390,34 +430,40 @@ export function NewInvestmentScreen() {
                   <AppText weight="extrabold" style={styles.h2}>What you get</AppText>
                   {quoting && <AppText weight="semibold" style={styles.stepNote}>Calculating…</AppText>}
                 </View>
+                {missingTerms && <Alert tone="warning" title="Package not ready">This package has no weekday count or multiplier yet, so it cannot be bought.</Alert>}
                 <View style={styles.stats}>
                   <View style={styles.statRow}>
-                    <Stat icon={<Coins size={18} color={tone.t1} />} label="Est. daily credit" value={est ? formatMoney(est.daily) : '—'} soft={tone.soft} />
-                    <Stat icon={<Target size={18} color={tone.t1} />} label={`Target payout · ${multiplier}X`} value={est ? formatMoney(est.target) : '—'} soft={tone.soft} />
+                    <Stat icon={<Coins size={18} color={tone.t1} />} label="Weekday credit" value={est ? formatMoney(est?.daily) : '—'} soft={tone.soft} />
+                    <Stat icon={<Target size={18} color={tone.t1} />} label={`Target · ${formatMultiple(multiplier)}`} value={est ? formatMoney(est?.target) : '—'} soft={tone.soft} />
                   </View>
-                  <Stat icon={<TrendingUp size={18} color={tone.t1} />} label="Daily ROI (of target)" value={selected.dailyRoiPercent != null ? formatPercent(selected.dailyRoiPercent) : '—'} soft={tone.soft} />
+                  <Stat icon={<CalendarClock size={18} color={tone.t1} />} label="Paid across" value={weekdays != null ? `${weekdays} weekdays` : '—'} soft={tone.soft} />
                 </View>
                 <View style={styles.time}>
+                  <View style={[styles.timeLine, { backgroundColor: tone.t2 }]} />
                   <Time icon={<Zap size={15} color={colors.white} />} title="Today" body="Paid from wallet, package active" first tint={tone.t1} />
-                  <Time icon={<CalendarClock size={15} color={tone.t1} />} title="After 24h" body={`First credit ${est ? formatMoney(est.daily) : ''}`} tint={tone.t1} />
-                  <Time icon={<Coins size={15} color={tone.t1} />} title="Every business day" body={est ? `+${formatMoney(est.daily)}` : 'Daily credit'} tint={tone.t1} />
-                  <Time icon={<Flag size={15} color={tone.t1} />} title="Target reached" body={est ? `${formatMoney(est.target)} · credits stop` : 'Credits stop'} tint={tone.t1} />
+                  <Time icon={<CalendarClock size={15} color={tone.t1} />} title="Next weekday midnight" body={`Even a 11:59 PM purchase${est ? ` · ${formatMoney(est?.daily)}` : ''}`} tint={tone.t1} />
+                  <Time icon={<Coins size={15} color={tone.t1} />} title="Monday–Friday" body={est ? `+${formatMoney(est?.daily)} each weekday` : 'One credit each weekday'} tint={tone.t1} />
+                  <Time icon={<Flag size={15} color={tone.t1} />} title="Target reached" body={est ? `${formatMoney(est?.target)} · last weekday can be smaller` : 'Credits stop'} tint={tone.t1} />
                 </View>
               </View>
             )}
 
             {selected && (
-              <View style={styles.step}>
+              <View style={styles.split}>
                 <PreviewCard pkg={selected} index={selIndex} amountLabel={amountLabel} est={est} />
+                <View style={styles.step}>
                 <View style={styles.rows}>
-                  <Row label="Package" value={selected.name} />
-                  <Row label="Daily ROI" value={selected.dailyRoiPercent != null ? formatPercent(selected.dailyRoiPercent) : '—'} />
-                  <Row label="Target payout" value={est ? formatMoney(est.target) : '—'} />
+                  <Row label="Package" value={selected?.name || '—'} />
+                  <Row label="Multiple" value={formatMultiple(multiplier)} />
+                  <Row label="Weekdays" value={weekdays != null ? `${weekdays} · Mon–Fri` : '—'} />
+                  <Row label="Weekday credit" value={est ? formatMoney(est?.daily) : '—'} />
+                  <Row label="Target payout" value={est ? formatMoney(est?.target) : '—'} />
                   <Row label="Total from wallet" value={quote && !quoting ? formatMoney(quote.amount) : amountLabel} />
                 </View>
                 <View style={styles.fine}>
                   <Lock size={12} color={colors.subtle} />
                   <AppText style={styles.fineText}>Terms lock at purchase. Returns are not guaranteed.</AppText>
+                </View>
                 </View>
               </View>
             )}
@@ -451,16 +497,16 @@ export function NewInvestmentScreen() {
                 <View style={styles.rows}>
                   <Row label="Package" value={`${selected.name} · ${packageRangeLabel(selected)}`} />
                   <Row label="Investment amount" value={formatMoney(quote.amount)} />
-                  <Row label="Est. daily credit" value={formatMoney(est?.daily)} />
-                  <Row label="Daily ROI (of target)" value={formatPercent(est?.dailyRoiPercent || selected.dailyRoiPercent)} />
-                  <Row label={`Target payout (${multiplier}X)`} value={formatMoney(est?.target)} />
+                  <Row label="Weekday credit" value={formatMoney(est?.daily)} />
+                  <Row label="Schedule" value={weekdays != null ? `${weekdays} weekdays · Mon–Fri` : '—'} />
+                  <Row label={`Target payout (${formatMultiple(multiplier)})`} value={formatMoney(est?.target)} />
                   <Row label="Wallet available" value={available ? formatMoney(available) : '—'} />
                   {walletAfter && <Row label="Wallet after purchase" value={formatMoney(walletAfter)} />}
                 </View>
                 <View style={styles.notes}>
                   <Note icon={<ShieldCheck size={16} color={colors.royal} />} text="Terms are locked at purchase. Later package edits apply only to new purchases." />
                   <Note icon={<CircleCheck size={16} color={colors.royal} />} text="The full amount is taken from your wallet and the package becomes active immediately." />
-                  <Note icon={<Info size={16} color={colors.royal} />} text="Daily % applies to the target payout and stops at the target. Returns are not guaranteed." />
+                  <Note icon={<Info size={16} color={colors.royal} />} text="Target is the amount times the multiplier, paid across weekdays. Saturday and Sunday get nothing. The last weekday can be smaller. Returns are not guaranteed." />
                 </View>
                 <Checkbox checked={agreed} onChange={setAgreed} label={<AppText style={styles.agree}>I have checked the details and want to buy this package.</AppText>} />
                 {exceedsWallet && (
@@ -469,7 +515,7 @@ export function NewInvestmentScreen() {
                     <Pressable onPress={() => { setReviewing(false); go('/app/deposit'); }}><AppText weight="bold" style={styles.link}>Go to deposit</AppText></Pressable>
                   </Alert>
                 )}
-                {actionError ? <Alert tone="danger">{errorMessage(actionError)}</Alert> : null}
+                {actionError ? <Alert tone="danger">{(actionError as { code?: string })?.code === 'REINVEST_LOCKED' ? 'The 10-day reinvestment window has ended. An admin must approve another purchase.' : errorMessage(actionError)}</Alert> : null}
                 <View style={styles.reviewActions}>
                   <Button variant="secondary" disabled={busy} onPress={() => setReviewing(false)}>Edit</Button>
                   <Button disabled={!agreed || busy || exceedsWallet} onPress={createInvestment}>
@@ -563,11 +609,37 @@ function Stat({ icon, label, value, soft }: { icon: ReactNode; label: string; va
   );
 }
 
-function Time({ icon, title, body, first, tint }: { icon: ReactNode; title: string; body: string; first?: boolean; tint: string }) {
-  const iconOn = first ? { backgroundColor: tint, borderColor: tint } : null;
+function PulsePoint({ tint, children }: { tint: string; children: ReactNode }) {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(anim, {
+        toValue: 1,
+        duration: 1600,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [anim]);
+  const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.55] });
+  const opacity = anim.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0.85, 0.55, 0] });
+  const dot = { backgroundColor: tint, borderColor: tint, shadowColor: '#0b1d44' };
   return (
-    <View style={styles.timeRow}>
-      <View style={[styles.timeIcon, iconOn]}>{icon}</View>
+    <View style={styles.pulseWrap}>
+      <Animated.View pointerEvents="none" style={[styles.pulseRing, { opacity, transform: [{ scale }] }]} />
+      <View style={[styles.timeIcon, styles.timeIconOn, dot]}>{children}</View>
+    </View>
+  );
+}
+
+function Time({ icon, title, body, first, tint }: { icon: ReactNode; title: string; body: string; first?: boolean; tint: string }) {
+  return (
+    <View style={styles.timeCol}>
+      <View style={styles.timeIconSlot}>
+        {first ? <PulsePoint tint={tint}>{icon}</PulsePoint> : <View style={styles.timeIcon}>{icon}</View>}
+      </View>
       <View style={styles.flex}>
         <AppText weight="bold" style={styles.timeTitle}>{title}</AppText>
         <AppText style={styles.timeBody}>{body}</AppText>
@@ -589,42 +661,61 @@ function Note({ icon, text }: { icon: ReactNode; text: string }) {
   return <View style={styles.noteRow}>{icon}<AppText style={styles.noteText}>{text}</AppText></View>;
 }
 
-function PreviewCard({ pkg, index, amountLabel, est, stamp }: { pkg: PackageDef; index: number; amountLabel: string; est: ReturnType<typeof packageEstimates>; stamp?: string }) {
+function PreviewCard({ pkg, index, amountLabel, est, stamp }: { pkg: PackageDef; index: number; amountLabel: string; est: { daily?: Money | null; target?: Money | null } | null; stamp?: string }) {
   const look = toneOf(index);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const gradId = `card-${pkg.id}-${index}`;
   return (
-    <View
-      style={styles.preview}
-      onLayout={event => {
-        const width = Math.round(event.nativeEvent.layout.width);
-        const height = Math.round(event.nativeEvent.layout.height);
-        setBox(current => (current.width === width && current.height === height ? current : { width, height }));
-      }}>
-      {box.width > 0 && box.height > 0 && (
-        <Svg width={box.width} height={box.height} style={StyleSheetFill}>
-          <Defs>
-            <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={look.card[0]} />
-              <Stop offset="0.55" stopColor={look.card[1]} />
-              <Stop offset="1" stopColor={look.card[2]} />
-            </LinearGradient>
-          </Defs>
-          <Rect width={box.width} height={box.height} rx={24} fill={`url(#${gradId})`} />
-        </Svg>
-      )}
-      <View style={styles.previewTop}>
-        <View style={styles.brandRow}><BrandMark size={26} /><AppText weight="bold" style={styles.brandName}>{config.brandName}</AppText></View>
-        <AppText weight="bold" style={styles.tierTag}>Tier {String(index + 1).padStart(2, '0')}</AppText>
+    <View style={[styles.previewWrap, { shadowColor: look.t1 }]}>
+      <View
+        style={styles.preview}
+        onLayout={event => {
+          const width = Math.round(event.nativeEvent.layout.width);
+          const height = Math.round(event.nativeEvent.layout.height);
+          setBox(current => (current.width === width && current.height === height ? current : { width, height }));
+        }}>
+        {box.width > 0 && box.height > 0 && (
+          <Svg width={box.width} height={box.height} style={StyleSheetFill}>
+            <Defs>
+              <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={look.card[0]} />
+                <Stop offset="0.55" stopColor={look.card[1]} />
+                <Stop offset="1" stopColor={look.card[2]} />
+              </LinearGradient>
+            </Defs>
+            <Rect width={box.width} height={box.height} rx={24} fill={`url(#${gradId})`} />
+            {[78, 112, 146, 180].map(radius => (
+              <Circle key={radius} cx={box.width + 8} cy={box.height + 18} r={radius} stroke="rgba(255,255,255,0.16)" strokeWidth={1.2} fill="none" />
+            ))}
+          </Svg>
+        )}
+        <View style={styles.previewTop}>
+          <View style={styles.brandRow}><BrandMark size={28} /><AppText weight="bold" style={styles.brandName}>{config.brandName}</AppText></View>
+          <View style={styles.tierPill}><AppText weight="bold" style={styles.tierTag}>TIER {String(index + 1).padStart(2, '0')}</AppText></View>
+        </View>
+        <View style={styles.chipCard}>
+          <View style={styles.chipInner}>
+            <View style={styles.chipCol}>
+              <View style={styles.chipPad} />
+              <View style={styles.chipPad} />
+            </View>
+            <View style={styles.chipV} />
+            <View style={styles.chipCol}>
+              <View style={styles.chipPad} />
+              <View style={styles.chipPad} />
+            </View>
+            <View style={styles.chipH} />
+          </View>
+        </View>
+        <AppText weight="bold" style={styles.previewLabel}>Investment</AppText>
+        <AppText weight="extrabold" style={styles.previewAmt}>{amountLabel}</AppText>
+        <View style={styles.previewFoot}>
+          <Foot label="Package" value={pkg.name} />
+          <Foot label="Daily" value={est ? formatMoney(est?.daily) : '—'} />
+          <Foot label={`Target ${formatMultiple(packageMultiplier(pkg))}`} value={est ? formatMoney(est?.target) : '—'} />
+        </View>
+        {!!stamp && <View style={styles.stamp}><Check size={14} color={colors.white} strokeWidth={3} /><AppText weight="bold" style={styles.stampText}>{stamp}</AppText></View>}
       </View>
-      <AppText style={styles.previewLabel}>Investment</AppText>
-      <AppText weight="extrabold" style={styles.previewAmt}>{amountLabel}</AppText>
-      <View style={styles.previewFoot}>
-        <Foot label="Package" value={pkg.name} />
-        <Foot label="Daily" value={est ? formatMoney(est.daily) : '—'} />
-        <Foot label={`Target ${pkg.multiplier != null ? `${pkg.multiplier}X` : ''}`} value={est ? formatMoney(est.target) : '—'} />
-      </View>
-      {!!stamp && <View style={styles.stamp}><Check size={14} color={colors.white} strokeWidth={3} /><AppText weight="bold" style={styles.stampText}>{stamp}</AppText></View>}
     </View>
   );
 }
@@ -652,14 +743,15 @@ const styles = StyleSheet.create({
   head: { padding: 20, borderRadius: 26, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, gap: 8 },
   kicker: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.white, borderWidth: 1, borderColor: '#d8e4f7' },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
-  h1: { fontSize: 32, letterSpacing: -1, color: colors.ink, marginTop: 6 },
-  em: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 6 },
+  h1: { fontSize: 32, letterSpacing: -1, color: colors.ink },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   walletBox: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
   walletIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.royal },
   walletLabel: { color: colors.subtle, fontSize: 12 },
   walletAmt: { color: colors.ink, fontSize: 20, letterSpacing: -0.4 },
   link: { color: colors.royal, fontSize: 14 },
+  split: { gap: 18 },
   step: { padding: 16, borderRadius: 22, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, gap: 12 },
   stepHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   num: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
@@ -705,19 +797,32 @@ const styles = StyleSheet.create({
   stat: { flex: 1, minWidth: 0, borderRadius: 18, padding: 14, gap: 4 },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 6 },
   statValue: { color: colors.ink, fontSize: 20, letterSpacing: -0.4 },
-  time: { gap: 12, marginTop: 8 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  time: { marginTop: 18, position: 'relative', gap: 14 },
+  timeLine: { position: 'absolute', left: 16, top: 8, bottom: 8, width: 2, borderRadius: 2, opacity: 0.45 },
+  timeCol: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  timeIconSlot: { width: 34, height: 34, zIndex: 1 },
+  pulseWrap: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  pulseRing: { position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: '#0b1d44' },
   timeIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 2, borderColor: '#dbe5f4' },
-  timeTitle: { color: colors.ink, fontSize: 14 },
-  timeBody: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  preview: { borderRadius: 24, overflow: 'hidden', minHeight: 248, padding: 20, paddingBottom: 22, justifyContent: 'space-between' },
+  timeIconOn: { borderWidth: 0, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.7, shadowRadius: 6, elevation: 8 },
+  timeTitle: { color: colors.ink, fontSize: 13, lineHeight: 17 },
+  timeBody: { color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 2 },
+  previewWrap: { borderRadius: 24, shadowOffset: { width: 0, height: 16 }, shadowOpacity: 0.28, shadowRadius: 22, elevation: 8 },
+  preview: { borderRadius: 24, overflow: 'hidden', minHeight: 248, padding: 20, paddingBottom: 18 },
   previewTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandName: { color: colors.white, fontSize: 14 },
-  tierTag: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
-  previewLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 22 },
-  previewAmt: { color: colors.white, fontSize: 36, letterSpacing: -1 },
-  previewFoot: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  brandName: { color: colors.white, fontSize: 15 },
+  tierPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  tierTag: { color: colors.white, fontSize: 11, letterSpacing: 0.8 },
+  chipCard: { width: 48, height: 36, borderRadius: 7, marginTop: 16, padding: 3, backgroundColor: '#b8892e', borderWidth: 1, borderColor: '#7a5a18' },
+  chipInner: { flex: 1, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', backgroundColor: '#f0d48a', borderWidth: 1, borderColor: 'rgba(122,90,24,0.45)' },
+  chipCol: { flex: 1, justifyContent: 'space-between', padding: 3 },
+  chipPad: { height: 9, borderRadius: 2, borderWidth: 1, borderColor: 'rgba(122,90,24,0.4)', backgroundColor: 'rgba(255,236,186,0.45)' },
+  chipV: { width: 1, backgroundColor: 'rgba(122,90,24,0.55)' },
+  chipH: { position: 'absolute', left: 3, right: 3, top: 14, height: 1, backgroundColor: 'rgba(122,90,24,0.55)' },
+  previewLabel: { color: 'rgba(255,255,255,0.78)', fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', marginTop: 18 },
+  previewAmt: { color: colors.white, fontSize: 40, letterSpacing: -1.4, lineHeight: 46 },
+  previewFoot: { flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)' },
   foot: { flex: 1 },
   footLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 11 },
   footValue: { color: colors.white, fontSize: 13, marginTop: 2 },

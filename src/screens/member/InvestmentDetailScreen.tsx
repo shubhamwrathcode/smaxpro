@@ -5,8 +5,9 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
-import { formatDate, formatPercent, titleCase } from '../../lib/format';
+import { formatDate, titleCase } from '../../lib/format';
 import { formatMoney, toCents } from '../../lib/money';
+import { formatMultiple, packageDays, packageMultiplier } from '../../lib/roi';
 import { useQuery } from '../../lib/useQuery';
 import { useMemberNav } from '../../navigation/memberNav';
 import { api } from '../../services';
@@ -53,6 +54,8 @@ function stepIndex(status: string) {
 export function InvestmentDetailScreen({ id }: { id: string }) {
   const { go } = useMemberNav();
   const q = useQuery(['investments', 'detail', id], () => api.investments.get(id));
+  const dash = useQuery(['dashboard'], () => api.dashboard.summary());
+  const cycle = dash.data?.earningCycle;
   const missing = (q.error as { status?: number } | null)?.status === 404;
 
   if (q.loading) {
@@ -84,9 +87,9 @@ export function InvestmentDetailScreen({ id }: { id: string }) {
   }
 
   const inv = q.data;
-  const daily = inv.dailyRoiPercent || inv.dailyRatePercent;
+  const days = packageDays(inv);
   const progress = roiProgress(inv);
-  const multiple = inv.payoutMultiplier ?? inv.multiplier;
+  const multiple = formatMultiple(packageMultiplier(inv));
   const events = [...(inv.timeline || [])].reverse();
 
   return (
@@ -94,14 +97,14 @@ export function InvestmentDetailScreen({ id }: { id: string }) {
       <Hero
         eyebrow={inv.packageName || 'Investment'}
         title={formatMoney(inv.amount)}
-        description={`ID ${inv.investmentId || inv.id} · ${formatPercent(daily)} of target/day · ${multiple ?? '—'}X`}
-        badge={inv.status}
+        description={`ID ${inv?.investmentId || inv?.id} · ${multiple} over ${days != null ? `${days} weekdays` : 'weekdays'} · Monday–Friday. This cycle you can receive up to ${cycle ? formatMoney(cycle?.overallCap) : '4 times the cycle investment'}.`}
+        badge={inv?.status}
         onBack={() => go('/app/investments')}
         stats={[
-          { label: 'Investment ID', value: inv.investmentId || inv.id },
-          { label: 'Daily credit', value: inv.regularDailyRoi ? formatMoney(inv.regularDailyRoi) : '—' },
-          { label: 'Target', value: inv.targetReturn ? formatMoney(inv.targetReturn) : '—' },
-          { label: 'Credited', value: inv.totalRoiCredited ? formatMoney(inv.totalRoiCredited) : '$0.00' },
+          { label: 'Package ROI target', value: inv?.targetReturn ? formatMoney(inv.targetReturn) : '—' },
+          { label: 'Daily credit', value: inv?.regularDailyRoi ? formatMoney(inv.regularDailyRoi) : '—' },
+          { label: 'You can receive up to', value: cycle ? formatMoney(cycle?.overallCap) : '—' },
+          { label: 'Counted toward 4X', value: cycle ? formatMoney(cycle?.eligibleIncome) : '—' },
         ]}
       />
 
@@ -113,14 +116,14 @@ export function InvestmentDetailScreen({ id }: { id: string }) {
       {inv.status === 'pending_activation' && <Alert tone="info" title="Pending activation">Your payment was submitted and is being verified.</Alert>}
       {inv.paymentMethod === 'wallet' && inv.status === 'active' && <Alert tone="success" title="Paid from wallet">This package was purchased with your available balance and is already active.</Alert>}
       {inv.termsStatus === 'review' && <Alert tone="warning" title="Terms under review">{inv.termsNote || 'Original terms could not be verified. ROI is paused until resolved.'}</Alert>}
-      {inv.status === 'active' && !!inv.roiEligibleAt && (
-        <Alert tone="info" title="ROI schedule">
-          First credit on or after {inv.firstRoiDate || formatDate(inv.roiEligibleAt)} (activation + 24h, then business midnight). Regular daily credit: {inv.regularDailyRoi ? formatMoney(inv.regularDailyRoi) : '—'}.
+      {inv?.status === 'active' && !!inv?.roiEligibleAt && (
+        <Alert tone="info" title="Weekday ROI">
+          Credits run Monday through Friday. The first credit is {inv?.firstRoiDate || 'the next weekday midnight after activation'}. Each weekday pays {inv?.regularDailyRoi ? formatMoney(inv.regularDailyRoi) : '—'}. The last weekday can be smaller. Saturday and Sunday get nothing.
         </Alert>
       )}
-      {inv.status === 'completed' && (
+      {inv?.status === 'completed' && (
         <Alert tone="success" title="ROI target reached">
-          This package finished its {multiple}X target{inv.roiCompletedAt ? ` on ${formatDate(inv.roiCompletedAt, true)}` : ''}.
+          This package finished its {multiple} target{inv?.roiCompletedAt ? ` on ${formatDate(inv.roiCompletedAt, true)}` : ''}. Direct 5% and level income can still count toward the 4X cap until that cap is reached.
         </Alert>
       )}
 
@@ -129,12 +132,16 @@ export function InvestmentDetailScreen({ id }: { id: string }) {
         <Field label="Investment ID" value={inv.investmentId || inv.id} />
         <Field label="Package" value={inv.packageName || '—'} />
         <Field label="Principal" value={formatMoney(inv.amount)} />
-        <Field label="Daily ROI (% of target)" value={formatPercent(daily)} />
-        <Field label="Payout multiple" value={multiple != null ? `${multiple}X` : '—'} />
-        <Field label="Regular daily credit" value={inv.regularDailyRoi ? formatMoney(inv.regularDailyRoi) : '—'} />
-        <Field label="ROI target" value={inv.targetReturn ? formatMoney(inv.targetReturn) : '—'} />
-        <Field label="Credited so far" value={formatMoney(inv.totalRoiCredited || { amount: '0.00', currency: 'USD' })} />
-        <Field label="Remaining" value={inv.remainingReturn ? formatMoney(inv.remainingReturn) : '—'} />
+        <Field label="Multiple" value={multiple} />
+        <Field label="Weekdays" value={days != null ? `${days} · Monday–Friday` : '—'} />
+        <Field label="Weekday credit" value={inv?.regularDailyRoi ? formatMoney(inv.regularDailyRoi) : '—'} />
+        <Field label="First credit" value={inv?.firstRoiDate || '—'} />
+        <Field label="Package ROI target" value={inv?.targetReturn ? formatMoney(inv.targetReturn) : '—'} />
+        <Field label="Package ROI credited" value={formatMoney(inv?.totalRoiCredited || { amount: '0.00', currency: 'USD' })} />
+        <Field label="Package ROI remaining" value={inv?.remainingReturn ? formatMoney(inv.remainingReturn) : '—'} />
+        <Field label="4X cap this cycle" value={cycle ? formatMoney(cycle?.overallCap) : '—'} />
+        <Field label="Counted toward 4X" value={cycle ? formatMoney(cycle?.eligibleIncome) : '—'} />
+        <Field label="Still available in 4X" value={cycle ? formatMoney(cycle?.remainingPayable) : '—'} />
         <View style={styles.field}>
           <AppText style={styles.fieldLabel}>Terms</AppText>
           <AppText weight="semibold" style={styles.fieldValue}>{inv.termsStatus || 'locked'}</AppText>

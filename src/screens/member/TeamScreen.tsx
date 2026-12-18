@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
 import { config } from '../../config';
 import { useAuth } from '../../context/AuthContext';
@@ -59,7 +60,10 @@ function TeamBody() {
             <Share2 size={13} color={colors.royal} />
             <AppText weight="bold" style={styles.kickerText}>Referral program</AppText>
           </View>
-          <AppText weight="extrabold" style={styles.h1}>Great things <AppText serif style={styles.em}>grow together.</AppText></AppText>
+          <View style={styles.titleRow}>
+            <AppText weight="extrabold" style={styles.h1}>Great things </AppText>
+            <GradientSerif text="grow together." size={34} />
+          </View>
           <AppText style={styles.lead}>Invite people with your personal link. Anyone who signs up with it joins your network, and your code is filled in for them automatically.</AppText>
         </View>
         <View style={styles.codeCard}>
@@ -289,8 +293,8 @@ const styles = StyleSheet.create({
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
-  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1, lineHeight: 36 },
-  em: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
+  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1 },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   codeCard: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(255,255,255,0.92)', padding: 16, gap: 12 },
   codeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

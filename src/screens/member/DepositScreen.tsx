@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
 import { formatMoney } from '../../lib/money';
@@ -82,7 +83,10 @@ export function DepositScreen() {
           <Landmark size={13} color={colors.royal} />
           <AppText weight="bold" style={styles.kickerText}>Transactions</AppText>
         </View>
-        <AppText weight="extrabold" style={styles.h1}>Deposit <AppText serif style={styles.em}>USDT</AppText></AppText>
+        <View style={styles.titleRow}>
+          <AppText weight="extrabold" style={styles.h1}>Deposit </AppText>
+          <GradientSerif text={String(usdt?.shortName || 'USDT')} size={34} />
+        </View>
         <AppText style={styles.lead}>Send USDT on BNB Smart Chain (BEP20) to your personal address, then verify to credit your wallet.</AppText>
         <Button variant="secondary" onPress={() => go('/app/wallet')}>
           <Wallet size={16} color={colors.ink} />
@@ -330,8 +334,8 @@ const styles = StyleSheet.create({
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2, lineHeight: 38 },
-  em: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
+  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2 },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   btnInk: { color: colors.ink, fontSize: 14 },
   btnLight: { color: colors.white, fontSize: 14 },

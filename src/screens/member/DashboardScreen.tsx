@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   AlertCircle, ArrowDownLeft, ArrowDownToLine, ArrowRight, ArrowUpFromLine, ArrowUpRight,
   Briefcase, Inbox, PiggyBank, ReceiptText, RefreshCw, Share2,
@@ -8,12 +8,15 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { AreaChart } from '../../components/AreaChart';
 import { Amount, CopyButton, EyeToggle, PrivacyProvider, Segmented, usePrivacy } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
 import { config } from '../../config';
 import { useAuth } from '../../context/AuthContext';
-import { formatDate, formatPercent, timeAgo, titleCase } from '../../lib/format';
+import { cyclePurchaseLocked, cycleStartsNew, cycleStatusLabel } from '../../lib/cycle';
+import { formatDate, timeAgo, titleCase } from '../../lib/format';
+import { formatMultiple, packageDays, packageMultiplier } from '../../lib/roi';
 import { formatMoney } from '../../lib/money';
-import { useQuery } from '../../lib/useQuery';
+import { invalidate, useQuery } from '../../lib/useQuery';
 import { useMemberNav } from '../../navigation/memberNav';
 import { api } from '../../services';
 import { INCOME_TYPES, type DashboardSummary, type TeamOverview, type WalletSummary } from '../../services/member';
@@ -379,9 +382,9 @@ function Packages({ open }: { open: (path: string, title?: string) => void }) {
                   <StatusBadge status={item.status} />
                 </View>
                 <AppText style={styles.pkMeta}>
-                  {formatPercent(item.dailyRatePercent)} / day · proposed{'\n'}
-                  Activated {formatDate(item.activatedAt)}{'\n'}
-                  Duration: pending
+                  {formatMultiple(packageMultiplier(item))}{packageDays(item) != null ? ` · ${packageDays(item)} weekdays` : ''}{'\n'}
+                  {item?.regularDailyRoi ? `${formatMoney(item.regularDailyRoi)} / weekday` : 'Mon–Fri'}{'\n'}
+                  Activated {item?.activatedAt ? formatDate(item.activatedAt) : 'Not yet'}
                 </AppText>
               </View>
               <ArrowRight size={16} color={colors.subtle} />
@@ -416,7 +419,7 @@ function NetworkProgress({ team, plan, code, open }: {
         {team.error && !t ? <ErrorState error={team.error} onRetry={team.refetch} /> : !t ? <Bones rows={4} /> : (
           <>
             <View style={styles.netNum}>
-              <AppText serif style={styles.netFigure}>{payable}</AppText>
+              <GradientSerif text={String(payable)} size={48} />
               <AppText weight="semibold" style={styles.subtle}>of {max} levels payable</AppText>
             </View>
             <View style={styles.netBar}>
@@ -446,6 +449,81 @@ function Kv({ label, value }: { label: string; value: string }) {
     <View style={styles.kvRow}>
       <AppText style={styles.kvLabel}>{label}</AppText>
       <AppText weight="semibold" style={styles.kvValue}>{value}</AppText>
+    </View>
+  );
+}
+
+function CycleCard({ sum, open }: { sum: Q<DashboardSummary>; open: (path: string) => void }) {
+  const d = sum.data;
+  const cycle = d?.earningCycle;
+  const cap = d?.cap;
+  const pct = Math.max(0, Math.min(100, Number(cap?.usedPercent) || 0));
+  const bar = { width: `${pct}%` as const };
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <AppText weight="bold" style={styles.h3}>Earning cycle</AppText>
+        <LinkText label="Cycle history" onPress={() => open('/app/earnings')} />
+      </View>
+      <View style={styles.pad}>
+        {!d ? <Bones rows={4} /> : !cycle ? (
+          <>
+            <AppText style={styles.subtle}>The 4X cap starts with your first package purchase. Until then there is no cycle limit.</AppText>
+            <View style={styles.kv}>
+              <Kv label="Cap multiple" value={`${cap?.multiple || '4'}X`} />
+              <Kv label="Cycle cap" value={formatMoney(cap?.limit)} />
+              <Kv label="Eligible income" value={formatMoney(cap?.used)} />
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.between}>
+              <View style={styles.flex}>
+                <AppText weight="bold" style={styles.metric}>Cycle {cycle?.cycleNumber}</AppText>
+                <AppText weight="bold" style={styles.cycleStatus}>{cycleStatusLabel(cycle?.status)}</AppText>
+              </View>
+              <View style={[styles.badge, cyclePurchaseLocked(cycle) ? styles.amberBadge : styles.cycleBadge]}>
+                <AppText weight="semibold" style={cyclePurchaseLocked(cycle) ? styles.badgeAmber : styles.cycleBadgeText}>
+                  {cap?.multiple || cycle?.capMultiple}X cap
+                </AppText>
+              </View>
+            </View>
+            <View style={styles.cycleTrack}>
+              <View style={[styles.cycleFill, bar]} />
+            </View>
+            <AppText style={styles.subtle}>
+              {pct}% of the cycle cap used. The cap is {formatMoney(cap?.limit)} — cycle investment × {cap?.multiple}. ROI, direct, level, rank, and matching all count.
+            </AppText>
+            <View style={styles.kv}>
+              <Kv label="Cycle investment" value={formatMoney(cycle?.investmentAmount)} />
+              <Kv label="Package entitlement" value={formatMoney(cycle?.packageEntitlement)} />
+              <Kv label="Eligible income" value={formatMoney(cycle?.eligibleIncome)} />
+              <Kv label="Remaining payable" value={formatMoney(cycle?.remainingPayable)} />
+              <Kv label="Weekday ROI" value={formatMoney(cycle?.roiDailyAmount)} />
+              <Kv label="ROI weekdays left" value={String(cycle?.roiRemainingDays ?? '—')} />
+            </View>
+            <AppText style={styles.subtle}>
+              {cycle?.scheduleRevised
+                ? 'Referral, level, rank, or matching income revised the ROI schedule. Remaining payable is the cap minus income already credited. ROI already credited is not paid again.'
+                : 'Until referral, level, rank, or matching income arrives, package ROI stops when the package target is paid. Package entitlement stays amount × multiplier.'}
+            </AppText>
+            {cycle?.status === 'reinvest_window' && (
+              <AppText style={styles.cycleNote}>
+                Income reached the 4X cap, so further credits are paused. Login, wallet, and withdrawals still work. Buy a package before {formatDate(cycle?.reinvestDeadline, true)} to start a new cycle.
+              </AppText>
+            )}
+            {cyclePurchaseLocked(cycle) && (
+              <AppText style={styles.cycleNote}>The 10-day window has ended. A new package purchase stays locked until an admin approves another purchase.</AppText>
+            )}
+            {cycleStartsNew(cycle) && cycle?.canReinvest && cycle?.status !== 'reinvest_window' && (
+              <AppText style={styles.cycleNote}>An admin approved another purchase. The next package purchase starts a new cycle and turns earning back on.</AppText>
+            )}
+            {cycle?.status === 'active' && (
+              <AppText style={styles.subtle}>A package purchase while this cycle is earning joins the cycle and raises the cap by 4 × the new amount.</AppText>
+            )}
+          </>
+        )}
+      </View>
     </View>
   );
 }
@@ -501,19 +579,35 @@ function DashboardBody() {
   const first = (user?.name || '').split(' ')[0];
   const isNew = !!(sum.data && sum.data.activeInvestment.amount === '0.00' && sum.data.pendingInvestments === 0);
   const open = (path: string, title?: string) => go(path, title || DEST[path]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function refresh() {
+    setRefreshing(true);
+    invalidate('investments');
+    try {
+      await Promise.all([sum.refetch(), wallet.refetch(), team.refetch(), plan.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={(
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.royal} colors={[colors.royal]} />
+        )}>
         <View style={styles.welcome}>
           <View style={styles.flex}>
             <View style={styles.kickerRow}>
               <View style={styles.kickerBar} />
               <AppText weight="bold" style={styles.kicker}>{greet()}</AppText>
             </View>
-            <AppText weight="bold" style={styles.hello}>
-              Welcome back, <AppText serif style={styles.helloName}>{first}</AppText>
-            </AppText>
+            <View style={styles.helloRow}>
+              <AppText weight="bold" style={styles.hello}>Welcome back, </AppText>
+              <GradientSerif text={first || ''} size={32} />
+            </View>
             <AppText style={styles.welcomeBody}>Here's an overview of your account, packages and network activity.</AppText>
           </View>
           {width >= 640 && <WelcomeArt />}
@@ -526,7 +620,7 @@ function DashboardBody() {
           <View style={styles.start}>
             <View style={styles.flex}>
               <AppText weight="bold" style={styles.startTitle}>Start with your first package</AppText>
-              <AppText style={styles.subtle}>Choose an amount to see the package and proposed daily rate it matches. Rewards begin after activation.</AppText>
+              <AppText style={styles.subtle}>Pick a package. The target is your amount times its multiplier, paid on weekdays.</AppText>
             </View>
             <Button onPress={() => open('/app/investments/new')}>
               <BtnFace icon={<ArrowRight size={16} color={colors.white} />} label="Explore packages" color={colors.white} />
@@ -537,6 +631,7 @@ function DashboardBody() {
         <WalletCard wallet={wallet} sum={sum} open={open} />
         <Summary sum={sum} team={team} />
         <Rewards sum={sum} open={open} />
+        <CycleCard sum={sum} open={open} />
         <Packages open={open} />
         <NetworkProgress team={team} plan={plan} code={user?.referralCode} open={open} />
         <Activity sum={sum} open={open} />
@@ -550,7 +645,7 @@ function DashboardBody() {
           <Button variant="secondary" onPress={() => open('/app/team')}>Open referral program</Button>
           {sum.data && (
             <AppText style={styles.cap}>
-              Earnings cap usage {sum.data.cap.usedPercent}% ({formatMoney(sum.data.cap.used)} of {formatMoney(sum.data.cap.limit)}, proposed {sum.data.cap.multiple}X).
+              4X cap {sum.data?.cap?.usedPercent}% used ({formatMoney(sum.data?.cap?.used)} of {formatMoney(sum.data?.cap?.limit)}). The cap is enforced.
             </AppText>
           )}
         </View>
@@ -590,8 +685,8 @@ const styles = StyleSheet.create({
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  hello: { marginTop: 10, fontSize: 30, letterSpacing: -1, color: colors.ink },
-  helloName: { fontSize: 32, color: colors.ink },
+  helloRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 10 },
+  hello: { fontSize: 30, letterSpacing: -1, color: colors.ink },
   welcomeBody: { marginTop: 6, color: colors.muted, fontSize: 15, lineHeight: 22 },
   card: { backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   pad: { padding: 20 },
@@ -653,8 +748,7 @@ const styles = StyleSheet.create({
   pkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16 },
   pkIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef4ff', borderWidth: 1, borderColor: '#dfe9fb' },
   pkMeta: { color: colors.subtle, fontSize: 12, marginTop: 4, lineHeight: 18 },
-  netNum: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 12 },
-  netFigure: { fontSize: 48, lineHeight: 48, color: colors.royal },
+  netNum: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
   netBar: { flexDirection: 'row', gap: 3 },
   netTick: { flex: 1, height: 12, borderRadius: 3, backgroundColor: '#e6ecf5' },
   netTickOn: { backgroundColor: colors.royal },
@@ -673,6 +767,12 @@ const styles = StyleSheet.create({
   ctaTitle: { fontSize: 20, letterSpacing: -0.4, color: colors.ink, marginTop: 4 },
   ctaBody: { color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 8 },
   cap: { color: colors.muted, fontSize: 12, marginTop: 8, lineHeight: 18 },
+  cycleStatus: { marginTop: 4, fontSize: 18, color: colors.ink },
+  cycleTrack: { height: 8, borderRadius: 99, backgroundColor: '#edf0f5', overflow: 'hidden', marginTop: 14 },
+  cycleFill: { height: 8, borderRadius: 99, backgroundColor: colors.royal },
+  cycleNote: { color: colors.ink, fontSize: 13, lineHeight: 18, marginTop: 8 },
+  cycleBadge: { backgroundColor: colors.successSoft, borderColor: '#c6f2d6' },
+  cycleBadgeText: { color: colors.success, fontSize: 12 },
   state: { alignItems: 'center', padding: 22, gap: 8 },
   stateIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef4ff', marginBottom: 4 },
   stateTitle: { color: colors.ink, fontSize: 16, textAlign: 'center' },

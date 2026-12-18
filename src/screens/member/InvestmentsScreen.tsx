@@ -4,14 +4,16 @@ import { AlertCircle, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Plus, 
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
-import { formatDate, formatPercent, titleCase } from '../../lib/format';
+import { formatDate, titleCase } from '../../lib/format';
 import { formatMoney } from '../../lib/money';
+import { formatMultiple, packageDays, packageMultiplier } from '../../lib/roi';
 import { useQuery } from '../../lib/useQuery';
 import { useMemberNav } from '../../navigation/memberNav';
 import { api } from '../../services';
 import { errorMessage } from '../../services/errors';
-import type { InvestmentItem } from '../../services/member';
+import type { EarningCycle, InvestmentItem } from '../../services/member';
 import { colors } from '../../theme/colors';
 
 const FILTERS = [
@@ -118,9 +120,7 @@ function Lifecycle({ status }: { status: string }) {
   );
 }
 
-function PackageCard({ item, onPress }: { item: InvestmentItem; onPress: () => void }) {
-  const rate = item.dailyRoiPercent || item.dailyRatePercent;
-  const multiple = item.payoutMultiplier ?? item.multiplier;
+function PackageCard({ item, cycle, onPress }: { item: InvestmentItem; cycle?: EarningCycle | null; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -136,18 +136,18 @@ function PackageCard({ item, onPress }: { item: InvestmentItem; onPress: () => v
         <Amount value={item.amount} weight="extrabold" style={styles.rangeAmt} />
       </View>
       <View style={styles.rate}>
-        <AppText serif style={styles.rateNum}>{formatPercent(rate)}</AppText>
+        <AppText serif style={styles.rateNum}>{formatMultiple(packageMultiplier(item))}</AppText>
         <AppText weight="semibold" style={styles.rateNote}>
-          % of target/day{'\n'}
-          {multiple != null
-            ? `${multiple}X · ${item.regularDailyRoi ? formatMoney(item.regularDailyRoi) : '—'}/day`
-            : 'locked rate'}
+          {packageDays(item) != null ? `${packageDays(item)} weekdays` : 'Weekdays'}{'\n'}
+          {item?.regularDailyRoi ? `${formatMoney(item.regularDailyRoi)} / weekday` : 'Mon–Fri'}
         </AppText>
       </View>
       <Lifecycle status={item.status} />
       <View style={styles.kv}>
-        <Kv label="Credited" value={item.totalRoiCredited ? formatMoney(item.totalRoiCredited) : '$0.00'} />
-        <Kv label="Remaining" value={item.remainingReturn ? formatMoney(item.remainingReturn) : '—'} />
+        <Kv label="Package ROI credited" value={item?.totalRoiCredited ? formatMoney(item.totalRoiCredited) : '$0.00'} />
+        <Kv label="Package ROI remaining" value={item?.remainingReturn ? formatMoney(item.remainingReturn) : '—'} />
+        <Kv label="4X cap this cycle" value={cycle ? formatMoney(cycle?.overallCap) : '—'} />
+        <Kv label="Counted toward 4X" value={cycle ? formatMoney(cycle?.eligibleIncome) : '—'} />
         <Kv
           label="Activated"
           value={item.activatedAt ? formatDate(item.activatedAt) : 'Not yet'}
@@ -177,7 +177,7 @@ function InvestmentsBody() {
   const q = useQuery(['investments', status, page], () => api.investments.list({ status, page }));
   const sum = useQuery(['dashboard'], () => api.dashboard.summary());
   const s = sum.data;
-  const roi = s?.earningsByType.find(row => row.type === 'roi')?.net;
+  const cycle = s?.earningCycle;
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -186,10 +186,11 @@ function InvestmentsBody() {
           <Briefcase size={13} color={colors.royal} />
           <AppText weight="bold" style={styles.kicker}>My portfolio</AppText>
         </View>
-        <AppText weight="bold" style={styles.heroTitle}>
-          My <AppText serif style={styles.heroAccent}>Packages</AppText>
-        </AppText>
-        <AppText style={styles.heroDesc}>Packages you bought, locked daily ROI, and progress toward the multiplier target.</AppText>
+        <View style={styles.titleRow}>
+          <AppText weight="bold" style={styles.heroTitle}>My </AppText>
+          <GradientSerif text="Packages" size={34} />
+        </View>
+        <AppText style={styles.heroDesc}>Package ROI target is the amount times the multiplier. This cycle you can receive up to 4 times the cycle investment. ROI, 5% direct referral income, and level income all count toward that 4X amount.</AppText>
         <View style={styles.heroActions}>
           <Button onPress={() => go('/app/investments/new')}>
             <Plus size={16} color={colors.white} />
@@ -197,9 +198,10 @@ function InvestmentsBody() {
           </Button>
         </View>
         <View style={styles.stats}>
-          <Stat label="Active package capital" value={s ? formatMoney(s.activeInvestment) : '—'} />
-          <Stat label="Pending activation" value={s ? String(s.pendingInvestments) : '—'} />
-          <Stat label="Credited package rewards" value={s ? formatMoney(roi) : '—'} hint="Daily ROI, net" />
+          <Stat label="Cycle investment" value={cycle ? formatMoney(cycle?.investmentAmount) : (s ? formatMoney(s?.activeInvestment) : '—')} />
+          <Stat label="You can receive up to" value={cycle ? formatMoney(cycle?.overallCap) : '—'} hint={cycle ? `${cycle?.capMultiple}X of cycle investment` : '4X starts with the first purchase'} />
+          <Stat label="Counted toward 4X" value={cycle ? formatMoney(cycle?.eligibleIncome) : '—'} hint="ROI, direct, level, rank, matching" />
+          <Stat label="Still available" value={cycle ? formatMoney(cycle?.remainingPayable) : '—'} />
         </View>
       </View>
 
@@ -238,7 +240,7 @@ function InvestmentsBody() {
         <>
           <View style={styles.grid}>
             {q.data.items.map(item => (
-              <PackageCard key={item.id} item={item} onPress={() => go(`/app/investments/${item.id}`)} />
+              <PackageCard key={item.id} item={item} cycle={cycle} onPress={() => go(`/app/investments/${item.id}`)} />
             ))}
           </View>
           <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onChange={setPage} />
@@ -316,8 +318,8 @@ const styles = StyleSheet.create({
   hero: { padding: 20, borderRadius: 22, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  heroTitle: { marginTop: 12, fontSize: 32, letterSpacing: -1, color: colors.ink },
-  heroAccent: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 },
+  heroTitle: { fontSize: 32, letterSpacing: -1, color: colors.ink },
   heroDesc: { marginTop: 6, color: colors.muted, fontSize: 15, lineHeight: 22 },
   heroActions: { flexDirection: 'row', marginTop: 16 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, borderTopWidth: 1, borderTopColor: '#eef1f6' },

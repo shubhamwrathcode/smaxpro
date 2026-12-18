@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDownToLine, ChevronLeft, Clock, ShieldCheck } from 'lucide-react-native';
@@ -143,9 +143,16 @@ export function NewWithdrawalScreen() {
           <AppText weight="extrabold" style={styles.h1}>Cash out your earnings</AppText>
           <AppText style={styles.lead}>Withdrawals go to a BEP20 wallet you control. A fee applies only on withdrawal. The full amount stays reserved until admin pays it out.</AppText>
           <View style={styles.stats}>
-            <Stat edge label="Available" value={formatMoney(walletData.available)} />
-            <Stat label="Fee" value={config.feeConfigured ? `${config.feePercent}%` : 'Pending'} />
-            <Stat edge label="Min / Max" value={`${formatMoney(config.minimum)}${config.maximum ? ` – ${formatMoney(config.maximum)}` : ''}`} />
+            <View style={styles.statRow}>
+              <Stat edge label="Available" value={formatMoney(walletData.available)} />
+              <Stat label="Fee" value={config.feeConfigured ? feePercentText(config.feePercent) : 'Pending'} />
+            </View>
+            <View style={styles.statWide}>
+              <AppText weight="bold" style={styles.statLabel}>Min / Max</AppText>
+              <AppText weight="extrabold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={styles.statRange}>
+                {formatMoney(config.minimum)}{config.maximum ? ` – ${formatMoney(config.maximum)}` : ''}
+              </AppText>
+            </View>
           </View>
           <StepBar current={step} />
         </View>
@@ -277,19 +284,29 @@ function localBreakdown(amount: string, feePct: string | number | null | undefin
   };
 }
 
+function feePercentText(value: string | number | null | undefined) {
+  const n = Number(value);
+  return Number.isFinite(n) ? `${n.toFixed(2)}%` : `${value}%`;
+}
+
 function StepBar({ current }: { current: number }) {
   return (
-    <View accessibilityLabel="Progress" style={styles.steps}>
+    <View accessibilityLabel="Progress" style={styles.track}>
       {STEPS.map((label, index) => {
         const done = index < current;
         const on = index === current;
         return (
-          <View key={label} style={styles.step}>
-            <View style={[styles.stepDot, (done || on) && styles.stepDotOn]}>
-              <AppText weight="bold" style={done || on ? styles.stepNumOn : styles.stepNum}>{index + 1}</AppText>
+          <Fragment key={label}>
+            {index > 0 && <View style={styles.trackLine} />}
+            <View style={styles.trackStep}>
+              <View style={[styles.stepDot, on && styles.stepDotOn, done && styles.stepDotDone]}>
+                <AppText weight="bold" style={on ? styles.stepNumOn : done ? styles.stepNumDone : styles.stepNum}>
+                  {done ? '✓' : index + 1}
+                </AppText>
+              </View>
+              <AppText weight="semibold" numberOfLines={1} style={on ? styles.stepLabelOn : styles.stepLabel}>{label}</AppText>
             </View>
-            <AppText weight="semibold" style={on ? styles.stepLabelOn : styles.stepLabel}>{label}</AppText>
-          </View>
+          </Fragment>
         );
       })}
     </View>
@@ -437,19 +454,35 @@ const styles = StyleSheet.create({
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   h1: { color: colors.ink, fontSize: 30, letterSpacing: -1, lineHeight: 34 },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, borderTopWidth: 1, borderTopColor: '#eef1f6', paddingTop: 8 },
-  stat: { width: '50%', paddingTop: 10, paddingLeft: 14, paddingBottom: 6, gap: 2 },
-  statEdge: { width: '50%', paddingTop: 10, paddingRight: 14, paddingBottom: 6, gap: 2, borderRightWidth: 1, borderRightColor: '#eef1f6' },
+  stats: { marginTop: 8, borderTopWidth: 1, borderTopColor: '#eef1f6' },
+  statRow: { flexDirection: 'row' },
+  stat: { flex: 1, minWidth: 0, paddingTop: 14, paddingBottom: 12, paddingLeft: 14, gap: 4 },
+  statEdge: { flex: 1, minWidth: 0, paddingTop: 14, paddingBottom: 12, paddingRight: 12, gap: 4, borderRightWidth: 1, borderRightColor: '#eef1f6' },
+  statWide: { paddingTop: 12, paddingBottom: 4, gap: 4, borderTopWidth: 1, borderTopColor: '#eef1f6' },
   statLabel: { color: colors.subtle, fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase' },
-  statValue: { color: colors.ink, fontSize: 16, letterSpacing: -0.3 },
-  steps: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  step: { flex: 1, alignItems: 'center', gap: 6 },
-  stepDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f2f5fa' },
+  statValue: { color: colors.ink, fontSize: 20, letterSpacing: -0.4 },
+  statRange: { color: colors.ink, fontSize: 20, letterSpacing: -0.4 },
+  track: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
+  trackLine: { flex: 1, height: 2, borderRadius: 2, backgroundColor: '#d5dbe6', marginHorizontal: 6, minWidth: 8 },
+  trackStep: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  stepDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf0f5' },
   stepDotOn: { backgroundColor: colors.royal },
+  stepDotDone: { backgroundColor: colors.successSoft },
   stepNum: { color: colors.subtle, fontSize: 12 },
   stepNumOn: { color: colors.white, fontSize: 12 },
-  stepLabel: { color: colors.subtle, fontSize: 12 },
-  stepLabelOn: { color: colors.ink, fontSize: 12 },
+  stepNumDone: { color: colors.success, fontSize: 13 },
+  stepLabel: { color: colors.subtle, fontSize: 13 },
+  stepLabelOn: { color: colors.ink, fontSize: 13 },
   card: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   cardTitle: { color: colors.ink, fontSize: 16, paddingHorizontal: 16, paddingTop: 16 },
   pad: { padding: 16, gap: 12 },

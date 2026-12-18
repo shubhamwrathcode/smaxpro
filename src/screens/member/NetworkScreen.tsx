@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions,
+  ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions,
   type HostInstance, type ScrollViewInstance,
 } from 'react-native';
 import {
   ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, Crown, Maximize2, Minus, Network as NetIcon, Plus, Search, X,
 } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 import { Amount, PrivacyProvider, Segmented } from '../../components/portal';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
@@ -64,6 +66,7 @@ function NetworkBody() {
   const [busy, setBusy] = useState(false);
   const [capped, setCapped] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
+  const [canvasW, setCanvasW] = useState(0);
   const hRef = useRef<ScrollViewInstance>(null);
   const vRef = useRef<ScrollViewInstance>(null);
   const treeRef = useRef<HostInstance>(null);
@@ -156,12 +159,17 @@ function NetworkBody() {
   }, [rootId]);
 
   useEffect(() => {
-    if (didFit.current || !box.w || !rootId || busy) return;
+    if (box.w < 80 || !canvasW || !rootId || busy) return;
     const ready = (overview.data?.directReferrals ?? 0) === 0 || Object.keys(nodes).length > 1;
     if (!ready) return;
-    didFit.current = true;
-    setZoom(clampZoom(Math.max(FIT_MIN, Math.min(1, (screenW - 48) / box.w))));
-  }, [box.w, rootId, busy, nodes, overview.data?.directReferrals, screenW]);
+    const next = didFit.current ? zoom : clampZoom(Math.max(FIT_MIN, Math.min(1, canvasW / box.w)));
+    if (!didFit.current) {
+      didFit.current = true;
+      setZoom(next);
+    }
+    const x = Math.max(0, (box.w * next - canvasW) / 2);
+    requestAnimationFrame(() => hRef.current?.scrollTo({ x, animated: false }));
+  }, [box.w, canvasW, rootId, busy, nodes, overview.data?.directReferrals, zoom]);
 
   function toggle(id: string) {
     const slot = nodesRef.current[id];
@@ -188,7 +196,8 @@ function NetworkBody() {
     node.measureLayout(
       host,
       (x, y, w) => {
-        hRef.current?.scrollTo({ x: Math.max(0, x * zoom - (screenW - w * zoom) / 2), animated: true });
+        const viewW = canvasW || screenW;
+        hRef.current?.scrollTo({ x: Math.max(0, x * zoom - (viewW - w * zoom) / 2), animated: true });
         vRef.current?.scrollTo({ y: Math.max(0, y * zoom - 28), animated: true });
       },
       () => undefined,
@@ -197,9 +206,10 @@ function NetworkBody() {
 
   function fit() {
     if (!box.w) return;
-    const next = clampZoom(Math.min(1, (screenW - 36) / box.w));
+    const viewW = canvasW || screenW;
+    const next = clampZoom(Math.min(1, viewW / box.w));
     setZoom(next);
-    hRef.current?.scrollTo({ x: Math.max(0, (box.w * next - screenW) / 2), y: 0, animated: true });
+    hRef.current?.scrollTo({ x: Math.max(0, (box.w * next - viewW) / 2), y: 0, animated: true });
   }
 
   const q = term.trim().toLowerCase();
@@ -216,14 +226,15 @@ function NetworkBody() {
   const maxDepth = byDepth.length ? Number(byDepth[byDepth.length - 1][0]) : 0;
   const selected = sel ? nodes[sel] : null;
   const anyClosed = loaded.some(slot => (slot.node.childrenCount ?? 0) > 0 && !slot.open);
-  const scaled = { width: Math.max(1, box.w) * zoom, height: Math.max(1, box.h) * zoom };
-  const treeShift = {
+  const measured = box.w >= 80 && box.h >= 40;
+  const scaled = measured ? { width: box.w * zoom, height: box.h * zoom } : undefined;
+  const treeShift = measured ? {
     transform: [
       { translateX: (box.w * (1 - zoom)) / 2 },
       { translateY: (box.h * (1 - zoom)) / 2 },
       { scale: zoom },
     ] as const,
-  };
+  } : undefined;
 
   function revealHit() {
     const first = hits[0];
@@ -328,7 +339,16 @@ function NetworkBody() {
             <View style={styles.loading}><ActivityIndicator color={colors.royal} /><AppText style={styles.loadingText}>Loading network…</AppText></View>
           ) : view === 'tree' ? (
             <View>
-              <ScrollView ref={hRef} horizontal style={styles.canvas} nestedScrollEnabled>
+              <ScrollView
+                ref={hRef}
+                horizontal
+                style={styles.canvas}
+                contentContainerStyle={styles.canvasRow}
+                nestedScrollEnabled
+                onLayout={event => {
+                  const w = Math.round(event.nativeEvent.layout.width);
+                  setCanvasW(current => (current === w ? current : w));
+                }}>
                 <ScrollView ref={vRef} style={styles.canvasY} nestedScrollEnabled>
                   <View style={scaled}>
                     <View
@@ -339,7 +359,7 @@ function NetworkBody() {
                         setBox(current => (current.w === w && current.h === h ? current : { w, h }));
                       }}
                       style={treeShift}>
-                      <View style={styles.treePad}>
+                      <View style={[styles.treePad, canvasW > 0 && { minWidth: canvasW }]}>
                         <Branch id={rootId} nodes={nodes} sel={sel} hits={hitIds} spots={spots} onSelect={setSel} onToggle={toggle} onRetry={id => expandBranch(id)} />
                       </View>
                     </View>
@@ -462,10 +482,9 @@ function NodeCard({ slot, selected, hit, onPress }: { slot: Slot; selected: bool
   const root = !!slot.root;
   const off = !slot.node.qualifying && !root;
   const face = root ? styles.faceRoot : off ? styles.faceOff : hit ? styles.faceHit : selected ? styles.faceSel : styles.face;
-  return (
+  const card = (
     <Pressable accessibilityRole="button" accessibilityLabel={`${slot.node.name}${root ? ' (you)' : `, level ${slot.depth}`}. Show details`} onPress={onPress} style={face}>
       {root && <RootFill />}
-      {root && <View style={styles.crown}><Crown size={13} color="#b7791f" /></View>}
       {!root && <View style={off ? styles.stripOff : styles.strip} />}
       <View style={root ? styles.avRoot : off ? styles.avOff : styles.av}>
         <AppText weight="extrabold" style={root ? styles.avRootText : styles.avText}>{initials(slot.node.name)}</AppText>
@@ -473,6 +492,60 @@ function NodeCard({ slot, selected, hit, onPress }: { slot: Slot; selected: bool
       <AppText weight="bold" numberOfLines={1} style={root ? styles.nameRoot : styles.name}>{root ? 'You' : slot.node.name}</AppText>
       <AppText numberOfLines={1} style={root ? styles.metaRoot : styles.meta}>{root ? 'Root' : `L${slot.depth}`} · {slot.node.childrenCount ?? 0} dir · {slot.node.teamSize ?? 0} team</AppText>
     </Pressable>
+  );
+  if (!root) return card;
+  return (
+    <View style={styles.rootWrap}>
+      <RootHalo />
+      {card}
+      <View style={styles.crown}><Crown size={13} color="#b7791f" /></View>
+    </View>
+  );
+}
+
+function RootHalo() {
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const offset = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(offset, {
+        toValue: 9,
+        duration: 900,
+        easing: Easing.linear,
+        useNativeDriver: false,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [offset]);
+
+  return (
+    <View
+      pointerEvents="none"
+      style={styles.rootRing}
+      onLayout={event => {
+        const w = Math.round(event.nativeEvent.layout.width);
+        const h = Math.round(event.nativeEvent.layout.height);
+        setBox(current => (current.w === w && current.h === h ? current : { w, h }));
+      }}>
+      {box.w > 0 && box.h > 0 && (
+        <Svg width={box.w} height={box.h}>
+          <AnimatedRect
+            x={1.5}
+            y={1.5}
+            width={Math.max(0, box.w - 3)}
+            height={Math.max(0, box.h - 3)}
+            rx={21}
+            fill="none"
+            stroke="rgba(24, 84, 199, 0.55)"
+            strokeWidth={2}
+            strokeDasharray="3 6"
+            strokeDashoffset={offset}
+          />
+        </Svg>
+      )}
+    </View>
   );
 }
 
@@ -594,6 +667,7 @@ const styles = StyleSheet.create({
   zoomBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
   zoomValue: { minWidth: 46, textAlign: 'center', color: colors.muted, fontSize: 12 },
   canvas: { height: 460, backgroundColor: '#fbfcfe' },
+  canvasRow: { flexGrow: 1, justifyContent: 'center', alignItems: 'flex-start' },
   canvasY: { height: 460 },
   treePad: { padding: 28, paddingBottom: 48, alignItems: 'center' },
   loading: { padding: 36, alignItems: 'center', gap: 8 },
@@ -610,10 +684,12 @@ const styles = StyleSheet.create({
   faceHit: { width: 118, alignItems: 'center', paddingTop: 14, paddingBottom: 12, paddingHorizontal: 6, borderRadius: 16, borderWidth: 1, borderColor: '#f5c84a', backgroundColor: '#fffbea' },
   faceSel: { width: 118, alignItems: 'center', paddingTop: 14, paddingBottom: 12, paddingHorizontal: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.royal, backgroundColor: colors.white },
   faceRoot: { width: 150, alignItems: 'center', paddingTop: 18, paddingBottom: 14, paddingHorizontal: 8, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.royal },
+  rootWrap: { alignItems: 'center' },
+  rootRing: { position: 'absolute', top: -6, right: -6, bottom: -6, left: -6 },
   rootFill: { position: 'absolute', left: 0, top: 0 },
   strip: { position: 'absolute', top: 0, left: 14, right: 14, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: '#22c55e' },
   stripOff: { position: 'absolute', top: 0, left: 14, right: 14, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: '#cbd5e1' },
-  crown: { position: 'absolute', top: -8, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff7dc', borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  crown: { position: 'absolute', top: -11, left: '50%', marginLeft: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff7dc', borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   av: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.royal, alignItems: 'center', justifyContent: 'center' },
   avOff: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#94a3b8', alignItems: 'center', justifyContent: 'center' },
   avRoot: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },

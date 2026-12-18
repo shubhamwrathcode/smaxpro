@@ -7,8 +7,9 @@ import { Amount, PrivacyProvider } from '../../components/portal';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
+import { cyclePurchaseLocked, cycleStatusLabel } from '../../lib/cycle';
 import { formatDate, titleCase } from '../../lib/format';
-import type { Money } from '../../lib/money';
+import { formatMoney, type Money } from '../../lib/money';
 import { useQuery } from '../../lib/useQuery';
 import { api } from '../../services';
 import { errorMessage } from '../../services/errors';
@@ -38,7 +39,10 @@ function EarningsBody() {
   const [type, setType] = useState('roi');
   const [page, setPage] = useState(1);
   const summary = useQuery(['earnings', 'summary'], () => api.earnings.summary());
+  const cycleQ = useQuery(['earnings', 'cycle'], () => api.earnings.cycle());
   const q = useQuery(['earnings', type, page], () => api.earnings.list({ type, page }));
+  const cycle = cycleQ.data?.current;
+  const past = (cycleQ.data?.items || []).filter(item => item?.status === 'closed' || (cycle && item?.id !== cycle?.id));
   const s = summary.data?.find(row => row.type === type);
   const rows = summary.data;
 
@@ -57,15 +61,54 @@ function EarningsBody() {
             <AppText weight="bold" style={styles.kickerText}>Rewards</AppText>
           </View>
           <AppText weight="extrabold" style={styles.h1}>Reward <AppText serif style={styles.em}>history</AppText></AppText>
-          <AppText style={styles.lead}>Every income entry with its gross amount, proposed 10% deduction and net.</AppText>
+          <AppText style={styles.lead}>Every income entry with its gross amount, 10% deduction and net. Direct rows show who invested, the package amount, and the 5% that counted toward the 4X cap.</AppText>
           {rows && (
             <View style={styles.stats}>
-              <Stat edge label="Total gross" value={<Amount value={sumMoney(rows, 'gross')} weight="extrabold" style={styles.statValue} />} />
-              <Stat label="Total deductions" value={<Amount value={sumMoney(rows, 'deduction')} weight="extrabold" style={styles.statValue} />} />
-              <Stat edge label="Total net" value={<Amount value={sumMoney(rows, 'net')} weight="extrabold" style={styles.statValue} />} />
-              <Stat label="Entries" value={String(rows.reduce((total, row) => total + row.count, 0))} />
+              <View style={[styles.statRow, styles.statRowLine]}>
+                <Stat edge label="Total gross" value={<Amount value={sumMoney(rows, 'gross')} weight="extrabold" style={styles.statValue} />} />
+                <Stat label="Total deductions" value={<Amount value={sumMoney(rows, 'deduction')} weight="extrabold" style={styles.statValue} />} />
+              </View>
+              <View style={styles.statRow}>
+                <Stat edge label="Total net" value={<Amount value={sumMoney(rows, 'net')} weight="extrabold" style={styles.statValue} />} />
+                <Stat label="Entries" value={String(rows.reduce((total, row) => total + (row?.count || 0), 0))} />
+              </View>
             </View>
           )}
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardHead}>
+            <AppText weight="extrabold" style={styles.cycleTitle}>Earning cycle</AppText>
+          </View>
+          <View style={styles.cardBody}>
+          {cycleQ.error && !cycleQ.data ? <Alert tone="danger">{errorMessage(cycleQ.error)}</Alert> : !cycleQ.data ? (
+            <AppText style={styles.cycleCopy}>Loading cycle…</AppText>
+          ) : !cycle ? (
+            <AppText style={styles.cycleCopy}>No earning cycle yet. The 4X cap starts with your first package purchase.</AppText>
+          ) : (
+            <>
+              <AppText style={styles.lead}>
+                Cycle {cycle?.cycleNumber} is {cycleStatusLabel(cycle?.status).toLowerCase()}. Overall cap {formatMoney(cycle?.overallCap)} is cycle investment {formatMoney(cycle?.investmentAmount)} × {cycle?.capMultiple}. Eligible income {formatMoney(cycle?.eligibleIncome)}. Remaining payable {formatMoney(cycle?.remainingPayable)}.
+              </AppText>
+              <Field label="ROI credited" value={formatMoney(cycle?.roiCredited)} />
+              <Field label="Direct credited" value={formatMoney(cycle?.directCredited)} />
+              <Field label="Level credited" value={formatMoney(cycle?.levelCredited)} />
+              <Field label="Rank and matching" value={formatMoney(cycle?.otherCredited)} />
+              <Field label="Package entitlement" value={formatMoney(cycle?.packageEntitlement)} />
+              <Field label="ROI weekdays left" value={`${cycle?.roiRemainingDays ?? '—'} at ${formatMoney(cycle?.roiDailyAmount)} / weekday`} />
+              {cycle?.scheduleRevised && <AppText style={styles.lead}>The ROI schedule was revised after referral, level, rank, or matching income. Already credited ROI is not paid again.</AppText>}
+              {cycle?.status === 'reinvest_window' && (
+                <Alert tone="warning" title="Reinvestment window">Credits are paused until {formatDate(cycle?.reinvestDeadline, true)}. Buy a package in that window to start a new cycle. Login, wallet, and withdrawals still work.</Alert>
+              )}
+              {cyclePurchaseLocked(cycle) && (
+                <Alert tone="warning" title="Purchase locked">The window ended. An admin must approve another purchase before a new cycle can start.</Alert>
+              )}
+              {past.length > 0 && past.map(item => (
+                <Field key={item?.id || String(item?.cycleNumber)} label={`Cycle ${item?.cycleNumber} · ${cycleStatusLabel(item?.status)}`} value={`${formatMoney(item?.investmentAmount)} invested · cap ${formatMoney(item?.overallCap)} · eligible ${formatMoney(item?.eligibleIncome)}`} />
+              ))}
+            </>
+          )}
+          </View>
         </View>
 
         {type === 'direct' && (
@@ -330,9 +373,15 @@ const styles = StyleSheet.create({
   h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2, lineHeight: 36, marginTop: 4 },
   em: { fontSize: 34, color: colors.royal },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, borderTopWidth: 1, borderTopColor: '#eef1f6', paddingTop: 8 },
-  stat: { width: '50%', paddingTop: 10, paddingRight: 8, paddingBottom: 6, gap: 2 },
-  statEdge: { width: '50%', paddingTop: 10, paddingRight: 8, paddingBottom: 6, gap: 2, borderRightWidth: 1, borderRightColor: '#eef1f6' },
+  cardHead: { paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#eef1f6' },
+  cardBody: { padding: 20, gap: 10 },
+  cycleTitle: { color: colors.ink, fontSize: 17 },
+  cycleCopy: { color: colors.muted, fontSize: 15, lineHeight: 22 },
+  stats: { marginTop: 8, borderTopWidth: 1, borderTopColor: '#eef1f6' },
+  statRow: { flexDirection: 'row' },
+  statRowLine: { borderBottomWidth: 1, borderBottomColor: '#eef1f6' },
+  stat: { flex: 1, minWidth: 0, paddingTop: 14, paddingBottom: 12, paddingLeft: 14, gap: 4 },
+  statEdge: { flex: 1, minWidth: 0, paddingTop: 14, paddingBottom: 12, paddingRight: 12, gap: 4, borderRightWidth: 1, borderRightColor: '#eef1f6' },
   statLabel: { color: colors.subtle, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
   statValue: { color: colors.ink, fontSize: 18, letterSpacing: -0.3 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },

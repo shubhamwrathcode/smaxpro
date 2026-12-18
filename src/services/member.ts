@@ -26,7 +26,36 @@ export type DashboardSummary = {
   earningsSeries: SeriesPoint[];
   totalEarned: Money;
   recentActivity: ActivityItem[];
-  cap: { usedPercent: number | string; used: Money; limit: Money; multiple: number | string };
+  cap: { usedPercent: number | string; used: Money; limit: Money | null; multiple: number | string };
+  earningCycle?: EarningCycle | null;
+};
+
+export type EarningCycle = {
+  id?: string;
+  cycleNumber?: number;
+  status?: string;
+  investmentAmount?: Money;
+  packageEntitlement?: Money;
+  eligibleIncome?: Money;
+  remainingPayable?: Money;
+  overallCap?: Money;
+  capMultiple?: number | string;
+  roiDailyAmount?: Money;
+  roiRemainingDays?: number;
+  roiCredited?: Money;
+  directCredited?: Money;
+  levelCredited?: Money;
+  otherCredited?: Money;
+  canReinvest?: boolean;
+  unlockRequired?: boolean;
+  reinvestDeadline?: string | null;
+  scheduleRevised?: boolean;
+  capReached?: boolean;
+};
+
+export type EarningCyclePage = {
+  current?: EarningCycle | null;
+  items?: EarningCycle[];
 };
 
 export type WalletSummary = {
@@ -221,6 +250,8 @@ export type PackageDef = {
   minAmount: Money;
   maxAmount?: Money;
   dailyRoiPercent?: string | number;
+  days?: number | string;
+  payoutDays?: number | string;
   payoutMultiplier?: number | string;
   multiplier?: number | string;
 };
@@ -234,8 +265,13 @@ export type CreatedInvestment = {
   packageName?: string;
   amount?: Money;
   targetReturn?: Money;
+  regularDailyRoi?: Money;
+  firstRoiDate?: string | null;
   paymentMethod?: string;
   status?: string;
+  days?: number | string;
+  payoutDays?: number | string;
+  payoutMultiplier?: number | string;
   multiplier?: number | string;
 };
 
@@ -282,6 +318,8 @@ export type InvestmentItem = {
   status: string;
   dailyRatePercent?: string | number;
   dailyRoiPercent?: string | number;
+  days?: number | string;
+  payoutDays?: number | string;
   payoutMultiplier?: number | string;
   multiplier?: number | string;
   regularDailyRoi?: Money;

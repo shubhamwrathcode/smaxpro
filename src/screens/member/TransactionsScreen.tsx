@@ -5,6 +5,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, ReceiptText, RefreshCw } from '
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import type { Money } from '../../lib/money';
@@ -40,7 +41,10 @@ function TransactionsBody() {
             <ReceiptText size={13} color={colors.royal} />
             <AppText weight="bold" style={styles.kickerText}>Transactions</AppText>
           </View>
-          <AppText weight="extrabold" style={styles.h1}>Transaction <AppText serif style={styles.em}>history</AppText></AppText>
+          <View style={styles.titleRow}>
+            <AppText weight="extrabold" style={styles.h1}>Transaction </AppText>
+            <GradientSerif text="history" size={34} />
+          </View>
           <AppText style={styles.lead}>Every credit and debit on your wallet, newest first, with the running balance after each entry.</AppText>
         </View>
 
@@ -173,8 +177,8 @@ const styles = StyleSheet.create({
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2, lineHeight: 36, marginTop: 4 },
-  em: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 4 },
+  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2 },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   card: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', paddingVertical: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 14 },

@@ -16,14 +16,14 @@ const FAQ = [
     { q: 'I forgot my password. What should I do?', a: 'Use "Forgot password" on the sign-in page. We will send a reset link to your email address.' },
   ] },
   { category: 'Investments', items: [
-    { q: 'What is the minimum investment?', a: 'The proposed minimum is $50. Amounts are matched to an ROI slab: $50–$1,000, $1,100–$5,000, or $5,100 and above.' },
-    { q: 'Why was my amount rejected?', a: 'Amounts between $1,000.01 and $1,099.99, and between $5,000.01 and $5,099.99, are not covered by any configured slab yet. Choose an amount inside a configured slab.' },
-    { q: 'When does my investment become active?', a: 'After your payment is submitted and verified, the investment is activated and daily ROI starts accruing. You can follow each step on the investment detail page.' },
+    { q: 'What is the minimum investment?', a: 'Every package has a $50 minimum, and the amount must be a multiple of $50. It also has to sit inside that package’s range.' },
+    { q: 'How is package ROI calculated?', a: 'The target is the amount you invest times the package multiplier. That target is paid across the package’s weekdays. Each weekday credit is target ÷ days. The last weekday can be smaller. Credits run Monday through Friday only.' },
+    { q: 'When does my investment become active?', a: 'As soon as the purchase succeeds, the amount is taken from your wallet and the package is active. The first credit is the next Monday–Friday midnight. Saturday and Sunday are never credited.' },
   ] },
   { category: 'Earnings', items: [
     { q: 'What income types are there?', a: 'Daily ROI, direct referral, level, rank and matching income. All rates are proposed and some rules are still pending configuration.' },
     { q: 'Are there deductions?', a: 'A proposed 10% deduction applies to all income types. Each earning shows gross, deduction and net amounts.' },
-    { q: 'Is there an earnings cap?', a: 'Proposed caps are 5X for working accounts and 3X for non-working accounts. How accounts are classified and how the cap is calculated are still pending.' },
+    { q: 'Is there an earnings cap?', a: 'Each earning cycle is capped at 4 times the amount invested in that cycle. ROI, direct referral, level, rank, and matching all count. When the cap is reached, those credits pause for 10 days. A package purchase in that window starts a new cycle.' },
   ] },
   { category: 'Team', items: [
     { q: 'How do levels unlock?', a: 'The proposed rule unlocks two levels for each qualifying direct referral, up to 30 levels. Qualification criteria are still pending.' },
