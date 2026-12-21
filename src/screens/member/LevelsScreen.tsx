@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useId, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AlertCircle, CheckCircle2, Layers, Lock, RefreshCw, Target } from 'lucide-react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
+import { GradientSerif } from '../../components/ui/GradientSerif';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { formatPercent } from '../../lib/format';
 import { useQuery } from '../../lib/useQuery';
 import { api } from '../../services';
@@ -101,34 +103,59 @@ function Hero({ per, max, payable, depth, overview, unlocked }: {
   overview?: TeamOverview;
   unlocked: number;
 }) {
+  const { width } = useWindowDimensions();
+  const wide = width >= 640;
   const next = unlocked >= max
     ? 'All unlocked'
     : `Levels ${unlocked + 1}–${Math.min(max, unlocked + per)}`;
   return (
     <View style={styles.hero}>
-      <View style={styles.kicker}>
-        <View style={styles.kickerBar} />
-        <Layers size={13} color={colors.royal} />
-        <AppText weight="bold" style={styles.kickerText}>My network</AppText>
+      <PageHeroDecor />
+      <View style={styles.heroCopy}>
+        <View style={styles.kicker}>
+          <BrandBar />
+          <Layers size={13} color={colors.royal} />
+          <AppText weight="bold" style={styles.kickerText}>My network</AppText>
+        </View>
+        <View style={styles.titleRow}>
+          <AppText weight="extrabold" style={styles.h1}>Level </AppText>
+          <GradientSerif text="overview" size={34} />
+        </View>
+        <AppText style={styles.lead}>
+          Each qualifying direct unlocks {per} levels (up to {max}). Level income pays only through payable depth {payable} (min of unlock and admin depth {depth}).
+        </AppText>
       </View>
-      <AppText weight="extrabold" style={styles.h1}>Level <AppText serif style={styles.em}>overview</AppText></AppText>
-      <AppText style={styles.lead}>
-        Each qualifying direct unlocks {per} levels (up to {max}). Level income pays only through payable depth {payable} (min of unlock and admin depth {depth}).
-      </AppText>
       {overview && (
         <View style={styles.stats}>
-          <Stat edge label="Payable levels" value={`${payable} / ${max}`} hint={`${unlocked} unlocked · depth ${depth}`} />
-          <Stat label="Qualifying directs" value={String(overview.qualifyingReferrals)} />
-          <Stat edge label="Next unlock" value={next} hint={unlocked >= max ? '' : '1 more qualifying direct'} />
+          <Stat wide={wide} edge label="Payable levels" value={`${payable} / ${max}`} hint={`${unlocked} unlocked · depth ${depth}`} />
+          <Stat wide={wide} after edge={wide} label="Qualifying directs" value={String(overview.qualifyingReferrals)} />
+          <Stat wide={wide} after={wide} edge={!wide} label="Next unlock" value={next} hint={unlocked >= max ? '' : '1 more qualifying direct'} />
         </View>
       )}
     </View>
   );
 }
 
-function Stat({ label, value, hint, edge }: { label: string; value: string; hint?: string; edge?: boolean }) {
+function BrandBar() {
+  const id = `lv-bar-${useId().replace(/:/g, '')}`;
   return (
-    <View style={edge ? styles.statEdge : styles.stat}>
+    <Svg width={20} height={2}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.36">
+          <Stop offset="0" stopColor="#102244" />
+          <Stop offset="0.52" stopColor="#1854C7" />
+          <Stop offset="0.82" stopColor="#4aa8f0" />
+          <Stop offset="1" stopColor="#73C9FF" />
+        </LinearGradient>
+      </Defs>
+      <Rect width={20} height={2} rx={1} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+function Stat({ label, value, hint, edge, wide, after }: { label: string; value: string; hint?: string; edge?: boolean; wide?: boolean; after?: boolean }) {
+  return (
+    <View style={[wide ? styles.statWide : styles.stat, edge && styles.statEdge, after && styles.statAfter]}>
       <AppText weight="bold" style={styles.statLabel}>{label}</AppText>
       <AppText weight="extrabold" style={styles.statValue}>{value}</AppText>
       {!!hint && <AppText style={styles.statHint}>{hint}</AppText>}
@@ -146,6 +173,7 @@ function Journey({ max, payable, unlocked, selected, plan, groups, onSelect }: {
   onSelect: (level: number) => void;
 }) {
   const levels = Array.from({ length: max }, (_, index) => index + 1);
+
   return (
     <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator accessibilityLabel="Levels" contentContainerStyle={styles.track}>
       <View>
@@ -153,7 +181,11 @@ function Journey({ max, payable, unlocked, selected, plan, groups, onSelect }: {
           <View pointerEvents="none" style={styles.bars}>
             {levels.filter(n => n > 1).map(n => {
               const place = { left: (n - 2) * 74 + 37 };
-              return <View key={n} style={[styles.bar, n <= payable && styles.barOn, place]} />;
+              return (
+                <View key={n} style={[styles.barSlot, place]}>
+                  {n <= payable ? <BrandLine width={74} height={3} /> : <View style={styles.barIdle} />}
+                </View>
+              );
             })}
           </View>
           <View style={styles.lineH}>
@@ -215,18 +247,36 @@ function LevelStep({ n, on, next, selected, onPress }: {
   );
 }
 
-function OnFill() {
+function BrandLine({ width, height }: { width: number; height: number }) {
+  const id = `lv-line-${useId().replace(/:/g, '')}`;
   return (
-    <Svg width={44} height={44} style={styles.fillSvg}>
+    <Svg width={width} height={height}>
       <Defs>
-        <LinearGradient id="lvOn" x1="0" y1="0" x2="1" y2="1">
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.36">
           <Stop offset="0" stopColor="#102244" />
           <Stop offset="0.52" stopColor="#1854C7" />
           <Stop offset="0.82" stopColor="#4aa8f0" />
           <Stop offset="1" stopColor="#73C9FF" />
         </LinearGradient>
       </Defs>
-      <Circle cx={22} cy={22} r={22} fill="url(#lvOn)" />
+      <Rect width={width} height={height} rx={1.5} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+function OnFill() {
+  const id = `lv-on-${useId().replace(/:/g, '')}`;
+  return (
+    <Svg width={44} height={44} style={styles.fillSvg}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#102244" />
+          <Stop offset="0.52" stopColor="#1854C7" />
+          <Stop offset="0.82" stopColor="#4aa8f0" />
+          <Stop offset="1" stopColor="#73C9FF" />
+        </LinearGradient>
+      </Defs>
+      <Circle cx={22} cy={22} r={22} fill={`url(#${id})`} />
     </Svg>
   );
 }
@@ -256,7 +306,7 @@ function Detail({ state, level, need, rate, depth, payable, unlocked, qualifying
       <View style={styles.detailHead}>
         <View style={styles.detailTitle}>
           <StateIcon state={state} />
-          <View>
+          <View style={styles.flex}>
             <AppText weight="bold" style={styles.metricLabel}>Selected</AppText>
             <AppText weight="extrabold" style={styles.levelTitle}>Level {level}</AppText>
           </View>
@@ -282,16 +332,7 @@ function Detail({ state, level, need, rate, depth, payable, unlocked, qualifying
           accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
           style={styles.barTrack}>
           <View style={[styles.progressFill, fill]}>
-            <Svg width="100%" height={8} style={styles.fillSvg}>
-              <Defs>
-                <LinearGradient id="lvBar" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor="#102244" />
-                  <Stop offset="0.52" stopColor="#1854C7" />
-                  <Stop offset="1" stopColor="#73C9FF" />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height={8} fill="url(#lvBar)" />
-            </Svg>
+            <ProgressFill />
           </View>
         </View>
       </View>
@@ -299,7 +340,25 @@ function Detail({ state, level, need, rate, depth, payable, unlocked, qualifying
   );
 }
 
+function ProgressFill() {
+  const id = `lv-prog-${useId().replace(/:/g, '')}`;
+  return (
+    <Svg width="100%" height={8} style={styles.fillSvg}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.36">
+          <Stop offset="0" stopColor="#102244" />
+          <Stop offset="0.52" stopColor="#1854C7" />
+          <Stop offset="0.82" stopColor="#4aa8f0" />
+          <Stop offset="1" stopColor="#73C9FF" />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height={8} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
 function StateIcon({ state }: { state: LevelState }) {
+  const id = `lv-ico-${useId().replace(/:/g, '')}`;
   const icon = state === 'unlocked'
     ? <CheckCircle2 size={18} color={colors.white} />
     : state === 'next'
@@ -310,13 +369,13 @@ function StateIcon({ state }: { state: LevelState }) {
     <View style={styles.ico}>
       <Svg width={42} height={42} style={styles.fillSvg}>
         <Defs>
-          <LinearGradient id="lvIco" x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor="#102244" />
             <Stop offset="0.6" stopColor="#1854C7" />
             <Stop offset="1" stopColor="#73C9FF" />
           </LinearGradient>
         </Defs>
-        <Rect width={42} height={42} rx={14} fill="url(#lvIco)" />
+        <Rect width={42} height={42} rx={14} fill={`url(#${id})`} />
       </Svg>
       {icon}
     </View>
@@ -362,32 +421,36 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { padding: 18, gap: 14, paddingBottom: 32 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8, overflow: 'hidden' },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108 },
+  rings: { position: 'absolute', right: -36, top: -36 },
+  art: { position: 'absolute', right: 12, top: 16, opacity: 0.95 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2, lineHeight: 36, marginTop: 4 },
-  em: { fontSize: 34, color: colors.royal },
-  lead: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, borderTopWidth: 1, borderTopColor: '#eef1f6', paddingTop: 8 },
-  stat: { width: '50%', paddingTop: 10, paddingRight: 8, paddingBottom: 6, gap: 2 },
-  statEdge: { width: '50%', paddingTop: 10, paddingRight: 8, paddingBottom: 6, gap: 2, borderRightWidth: 1, borderRightColor: '#eef1f6' },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 },
+  h1: { color: colors.ink, fontSize: 32, letterSpacing: -1.2 },
+  lead: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 6 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, borderTopWidth: 1, borderTopColor: '#eef1f6' },
+  stat: { width: '50%', paddingTop: 14, paddingRight: 14, paddingBottom: 4, gap: 2 },
+  statWide: { width: '33.33%', paddingTop: 14, paddingRight: 14, paddingBottom: 4, gap: 2 },
+  statEdge: { borderRightWidth: 1, borderRightColor: '#eef1f6', marginRight: 0 },
+  statAfter: { paddingLeft: 14 },
   statLabel: { color: colors.subtle, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
   statValue: { color: colors.ink, fontSize: 20, letterSpacing: -0.4 },
   statHint: { color: colors.subtle, fontSize: 11, lineHeight: 15 },
   card: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  cardPad: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 16 },
-  track: { paddingVertical: 18, paddingHorizontal: 10 },
+  cardPad: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 20 },
+  track: { paddingVertical: 26, paddingHorizontal: 10, paddingBottom: 18 },
   lineBox: { position: 'relative' },
   lineH: { flexDirection: 'row', alignItems: 'flex-start', zIndex: 1 },
   bars: { position: 'absolute', left: 0, right: 0, top: 0, height: 44 },
   stepH: { width: 74, alignItems: 'center', gap: 8, zIndex: 1 },
-  bar: { position: 'absolute', top: 20.5, width: 74, height: 3, backgroundColor: '#e6ecf5' },
-  barOn: { backgroundColor: colors.royal },
+  barSlot: { position: 'absolute', top: 20.5, width: 74, height: 3 },
+  barIdle: { width: 74, height: 3, backgroundColor: '#e6ecf5' },
   dotWrap: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   dotSel: { transform: [{ scale: 1.12 }] },
   selRing: { position: 'absolute', width: 56, height: 56, borderRadius: 28, borderWidth: 3, borderColor: colors.royal },
-  nextRing: { position: 'absolute', width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(37, 99, 235, 0.18)' },
+  nextRing: { position: 'absolute', width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(24, 84, 199, 0.18)' },
   dot: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 2, borderColor: '#dfe6f2' },
   dotClear: { borderWidth: 0, backgroundColor: 'transparent' },
   dotNext: { borderColor: colors.royal },
@@ -401,6 +464,7 @@ const styles = StyleSheet.create({
   groupText: { color: '#a3adc2', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center' },
   detailHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   detailTitle: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
+  flex: { flex: 1, minWidth: 0 },
   metricLabel: { color: colors.subtle, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
   levelTitle: { color: colors.ink, fontSize: 26, letterSpacing: -0.6 },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
@@ -410,7 +474,7 @@ const styles = StyleSheet.create({
   badgeBlueText: { color: colors.royal, fontSize: 12 },
   badgeGray: { backgroundColor: '#f1f5f9' },
   badgeGrayText: { color: '#475569', fontSize: 12 },
-  kv: { marginTop: 14 },
+  kv: { marginTop: 18 },
   kvRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 12, borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: colors.border },
   kvLabel: { color: colors.muted, fontSize: 14, flex: 1 },
   kvValue: { color: colors.ink, fontSize: 14, textAlign: 'right', flexShrink: 1 },

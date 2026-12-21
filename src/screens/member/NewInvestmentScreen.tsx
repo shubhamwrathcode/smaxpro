@@ -8,6 +8,7 @@ import { BrandMark } from '../../components/Brand';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
 import { GradientSerif } from '../../components/ui/GradientSerif';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { Checkbox } from '../../components/ui/Checkbox';
 import { config } from '../../config';
@@ -291,12 +292,15 @@ export function NewInvestmentScreen() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
-          <View style={styles.kicker}><Sparkles size={14} color={colors.royal} /><AppText weight="bold" style={styles.kickerText}>Buy a package</AppText></View>
-          <View style={styles.titleRow}>
-            <AppText weight="extrabold" style={styles.h1}>Build your </AppText>
-            <GradientSerif text="investment." size={34} />
+          <PageHeroDecor />
+          <View style={styles.heroCopy}>
+            <View style={styles.kicker}><Sparkles size={14} color={colors.royal} /><AppText weight="bold" style={styles.kickerText}>Buy a package</AppText></View>
+            <View style={styles.titleRow}>
+              <AppText weight="extrabold" style={styles.h1}>Build your </AppText>
+              <GradientSerif text="investment." size={34} />
+            </View>
+            <AppText style={styles.lead}>Three quick steps: pick a package, set your amount, check what you get. Paid from your wallet in one tap.</AppText>
           </View>
-          <AppText style={styles.lead}>Three quick steps: pick a package, set your amount, check what you get. Paid from your wallet in one tap.</AppText>
           <View style={styles.walletBox}>
             <View style={styles.walletIcon}><Wallet size={18} color={colors.white} /></View>
             <View style={styles.flex}>
@@ -740,7 +744,8 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: colors.muted, fontSize: 15 },
   panel: { backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 12 },
-  head: { padding: 20, borderRadius: 26, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, gap: 8 },
+  head: { padding: 20, borderRadius: 26, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108, gap: 8 },
   kicker: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.white, borderWidth: 1, borderColor: '#d8e4f7' },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 6 },

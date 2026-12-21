@@ -12,6 +12,7 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 import { Amount, PrivacyProvider, Segmented } from '../../components/portal';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../lib/format';
@@ -271,13 +272,16 @@ function NetworkBody() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.hero}>
-        <View style={styles.kicker}>
-          <View style={styles.kickerBar} />
-          <NetIcon size={13} color={colors.royal} />
-          <AppText weight="bold" style={styles.kickerText}>My network</AppText>
+        <PageHeroDecor />
+        <View style={styles.heroCopy}>
+          <View style={styles.kicker}>
+            <View style={styles.kickerBar} />
+            <NetIcon size={13} color={colors.royal} />
+            <AppText weight="bold" style={styles.kickerText}>My network</AppText>
+          </View>
+          <AppText weight="extrabold" style={styles.h1}>Network <AppText serif style={styles.em}>tree</AppText></AppText>
+          <AppText style={styles.lead}>Your full sponsor tree, with you at the top. Each row below is one more level of referrals.</AppText>
         </View>
-        <AppText weight="extrabold" style={styles.h1}>Network <AppText serif style={styles.em}>tree</AppText></AppText>
-        <AppText style={styles.lead}>Your full sponsor tree, with you at the top. Each row below is one more level of referrals.</AppText>
         {!!overview.data && (
           <View style={styles.stats}>
             <Stat label="Direct referrals" value={String(overview.data.directReferrals)} />
@@ -640,7 +644,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { padding: 18, gap: 14, paddingBottom: 28 },
   flex: { flex: 1, minWidth: 0 },
-  hero: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 8 },
+  hero: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108, gap: 8 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },

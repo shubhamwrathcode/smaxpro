@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { AlertCircle, ArrowLeftRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import { AMOUNT_PATTERN, formatMoney, toCents } from '../../lib/money';
@@ -92,17 +93,20 @@ export function TransferScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.hero}>
-        <Pressable accessibilityRole="button" onPress={() => go('/app/wallet')} style={styles.back}>
-          <ChevronLeft size={16} color={colors.royal} />
-          <AppText weight="semibold" style={styles.backText}>Wallet</AppText>
-        </Pressable>
-        <View style={styles.kicker}>
-          <View style={styles.kickerBar} />
-          <ArrowLeftRight size={13} color={colors.royal} />
-          <AppText weight="bold" style={styles.kickerText}>Wallet</AppText>
+        <PageHeroDecor />
+        <View style={styles.heroCopy}>
+          <Pressable accessibilityRole="button" onPress={() => go('/app/wallet')} style={styles.back}>
+            <ChevronLeft size={16} color={colors.royal} />
+            <AppText weight="semibold" style={styles.backText}>Wallet</AppText>
+          </Pressable>
+          <View style={styles.kicker}>
+            <View style={styles.kickerBar} />
+            <ArrowLeftRight size={13} color={colors.royal} />
+            <AppText weight="bold" style={styles.kickerText}>Wallet</AppText>
+          </View>
+          <AppText weight="extrabold" style={styles.h1}>Internal <AppText serif style={styles.em}>transfer</AppText></AppText>
+          <AppText style={styles.lead}>Send available balance to another member. No withdrawal fee.</AppText>
         </View>
-        <AppText weight="extrabold" style={styles.h1}>Internal <AppText serif style={styles.em}>transfer</AppText></AppText>
-        <AppText style={styles.lead}>Send available balance to another member. No withdrawal fee.</AppText>
         <View style={styles.stats}>
           <Stat edge label="Available" value={formatMoney(walletData.available)} />
           <Stat label="Min" value={formatMoney(config.minimum)} />
@@ -317,7 +321,8 @@ const styles = StyleSheet.create({
   scroll: { padding: 18, gap: 14, paddingBottom: 32 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   loadingText: { color: colors.muted, fontSize: 14 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8 },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108, gap: 8 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { color: colors.royal, fontSize: 13 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },

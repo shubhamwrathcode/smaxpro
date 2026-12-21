@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
   AlertCircle, ArrowDownLeft, ArrowDownToLine, ArrowRight, ArrowUpFromLine, ArrowUpRight,
   Briefcase, Inbox, PiggyBank, ReceiptText, RefreshCw, Share2,
@@ -571,7 +571,6 @@ function Activity({ sum, open }: { sum: Q<DashboardSummary>; open: (path: string
 function DashboardBody() {
   const { go } = useMemberNav();
   const { user } = useAuth();
-  const { width } = useWindowDimensions();
   const sum = useQuery(['dashboard'], () => api.dashboard.summary());
   const wallet = useQuery(['wallet', 'summary'], () => api.wallet.summary());
   const team = useQuery(['team', 'overview'], () => api.team.overview());
@@ -610,7 +609,7 @@ function DashboardBody() {
             </View>
             <AppText style={styles.welcomeBody}>Here's an overview of your account, packages and network activity.</AppText>
           </View>
-          {width >= 640 && <WelcomeArt />}
+          <WelcomeArt />
         </View>
 
         {sum.error && !sum.data && (
@@ -654,9 +653,26 @@ function DashboardBody() {
   );
 }
 
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 function WelcomeArt() {
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: 3000,
+        easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+        useNativeDriver: false,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  const radius = pulse.interpolate({ inputRange: [0, 1], outputRange: [13, 31.2] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] });
   return (
-    <Svg width={150} height={75} viewBox="0 0 180 90">
+    <Svg width={132} height={66} viewBox="0 0 180 90">
       <Path d="M90 45 L30 20 M90 45 L40 72 M90 45 L150 22 M90 45 L146 70 M30 20 L8 40 M150 22 L174 44" stroke="#b8cdf0" strokeWidth="1.2" />
       <Circle cx="30" cy="20" r="6" fill="#fff" stroke="#1854C7" strokeWidth="1.8" />
       <Circle cx="40" cy="72" r="5" fill="#fff" stroke="#1854C7" strokeWidth="1.8" />
@@ -664,6 +680,7 @@ function WelcomeArt() {
       <Circle cx="146" cy="70" r="6" fill="#fff" stroke="#1854C7" strokeWidth="1.8" />
       <Circle cx="8" cy="40" r="3.5" fill="#fff" stroke="#1854C7" strokeWidth="1.8" />
       <Circle cx="174" cy="44" r="3.5" fill="#fff" stroke="#1854C7" strokeWidth="1.8" />
+      <AnimatedCircle cx={90} cy={45} r={radius} fill="none" stroke="#73C9FF" strokeWidth={2} opacity={opacity} />
       <Circle cx="90" cy="45" r="13" fill="#1854C7" />
     </Svg>
   );
@@ -681,7 +698,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { padding: 18, gap: 22, paddingBottom: 36 },
   flex: { flex: 1, minWidth: 0 },
-  welcome: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  welcome: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },

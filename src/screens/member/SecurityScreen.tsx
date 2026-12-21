@@ -1,10 +1,12 @@
 import { useState, type ComponentType } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CheckCircle2, KeyRound, Mail, ShieldCheck, Smartphone } from 'lucide-react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
+import { GradientSerif } from '../../components/ui/GradientSerif';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../lib/useForm';
@@ -35,54 +37,23 @@ export function SecurityScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View accessibilityLabel="Security" style={styles.hero}>
-        <View pointerEvents="none" style={styles.glow} />
-        <HeroRings />
-        <HeroArt />
+        <PageHeroDecor />
         <View style={styles.heroCopy}>
           <View style={styles.kickerRow}>
             <View style={styles.kickerBar} />
             <ShieldCheck size={13} color={colors.royal} />
             <AppText weight="bold" style={styles.kicker}>Account</AppText>
           </View>
-          <AppText weight="bold" style={styles.heroTitle}>
-            Security <AppText serif style={styles.heroAccent}>settings</AppText>
-          </AppText>
+          <View style={styles.titleRow}>
+            <AppText weight="bold" style={styles.heroTitle}>Security </AppText>
+            <GradientSerif text="settings" size={34} />
+          </View>
           <AppText style={styles.heroDesc}>Keep your account protected. Only features available on your account are shown here.</AppText>
         </View>
       </View>
       <StatusCard user={user} />
       <PasswordForm />
     </ScrollView>
-  );
-}
-
-function HeroArt() {
-  return (
-    <Svg width={132} height={92} viewBox="0 0 132 92" style={styles.art} pointerEvents="none">
-      <Line x1="66" y1="20" x2="26" y2="62" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="66" y1="20" x2="66" y2="62" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="66" y1="20" x2="106" y2="62" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="26" y1="62" x2="12" y2="84" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="26" y1="62" x2="40" y2="84" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="106" y1="62" x2="120" y2="84" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Circle cx="66" cy="20" r="8" fill="#1854C7" />
-      <Circle cx="26" cy="62" r="6" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="66" cy="62" r="6" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="106" cy="62" r="6" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="12" cy="84" r="4" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="40" cy="84" r="4" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="120" cy="84" r="4" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-    </Svg>
-  );
-}
-
-function HeroRings() {
-  return (
-    <Svg width={240} height={200} style={styles.rings} pointerEvents="none">
-      {[36, 58, 80, 102, 124, 146, 168].map(radius => (
-        <Circle key={radius} cx={210} cy={28} r={radius} fill="none" stroke="rgba(24,84,199,0.09)" strokeWidth={1} />
-      ))}
-    </Svg>
   );
 }
 
@@ -236,23 +207,12 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  glow: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    right: -60,
-    top: -90,
-    backgroundColor: 'rgba(115, 201, 255, 0.22)',
-  },
-  rings: { position: 'absolute', right: -36, top: -36 },
-  art: { position: 'absolute', right: 12, top: 16, opacity: 0.95 },
   heroCopy: { paddingRight: 108 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  heroTitle: { marginTop: 12, fontSize: 32, letterSpacing: -1, color: colors.ink },
-  heroAccent: { fontSize: 34, color: colors.royal },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 },
+  heroTitle: { fontSize: 32, letterSpacing: -1, color: colors.ink },
   heroDesc: { marginTop: 6, color: colors.muted, fontSize: 15, lineHeight: 22 },
   card: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   cardTitle: { color: colors.ink, fontSize: 16, paddingHorizontal: 16, paddingTop: 16 },

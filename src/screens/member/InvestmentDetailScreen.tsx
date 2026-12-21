@@ -4,6 +4,7 @@ import { AlertCircle, Check, ChevronLeft, PiggyBank, RefreshCw, X } from 'lucide
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import { formatMoney, toCents } from '../../lib/money';
@@ -200,12 +201,13 @@ function Hero({ eyebrow, title, description, badge, stats, onBack }: {
 }) {
   return (
     <View style={styles.hero}>
+      <PageHeroDecor />
       <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
         <ChevronLeft size={16} color={colors.royal} />
         <AppText weight="bold" style={styles.backText}>Investments</AppText>
       </Pressable>
       <View style={styles.heroRow}>
-        <View style={styles.flex}>
+        <View style={[styles.flex, styles.heroCopy]}>
           <View style={styles.kicker}>
             <View style={styles.kickerBar} />
             <PiggyBank size={13} color={colors.royal} />
@@ -352,7 +354,8 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: colors.muted, fontSize: 15 },
   flex: { flex: 1, minWidth: 0 },
-  hero: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 8 },
+  hero: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { color: colors.royal, fontSize: 13 },
   heroRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },

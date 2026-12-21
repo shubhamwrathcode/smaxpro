@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AlertCircle, Bell, CheckCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { timeAgo, titleCase } from '../../lib/format';
 import { invalidate, useQuery } from '../../lib/useQuery';
 import { api } from '../../services';
@@ -67,14 +67,8 @@ export function NotificationsScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
       <View accessibilityLabel="Notification centre" style={styles.hero}>
-        {!showMarkAll && (
-          <>
-            <View pointerEvents="none" style={styles.glow} />
-            <HeroRings />
-            <HeroArt />
-          </>
-        )}
-        <View style={showMarkAll ? undefined : styles.heroCopy}>
+        <PageHeroDecor />
+        <View style={styles.heroCopy}>
           <View style={styles.kickerRow}>
             <View style={styles.kickerBar} />
             <Bell size={13} color={colors.royal} />
@@ -222,36 +216,6 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
         </Button>
       )}
     </View>
-  );
-}
-
-function HeroArt() {
-  return (
-    <Svg width={132} height={92} viewBox="0 0 132 92" style={styles.art} pointerEvents="none">
-      <Line x1="66" y1="20" x2="26" y2="62" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="66" y1="20" x2="66" y2="62" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="66" y1="20" x2="106" y2="62" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="26" y1="62" x2="12" y2="84" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="26" y1="62" x2="40" y2="84" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Line x1="106" y1="62" x2="120" y2="84" stroke="#9cb8ea" strokeWidth={1.2} />
-      <Circle cx="66" cy="20" r="8" fill="#1854C7" />
-      <Circle cx="26" cy="62" r="6" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="66" cy="62" r="6" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="106" cy="62" r="6" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="12" cy="84" r="4" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="40" cy="84" r="4" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-      <Circle cx="120" cy="84" r="4" fill="#fff" stroke="#1854C7" strokeWidth={1.6} />
-    </Svg>
-  );
-}
-
-function HeroRings() {
-  return (
-    <Svg width={240} height={200} style={styles.rings} pointerEvents="none">
-      {[36, 58, 80, 102, 124, 146, 168].map(radius => (
-        <Circle key={radius} cx={210} cy={28} r={radius} fill="none" stroke="rgba(24,84,199,0.09)" strokeWidth={1} />
-      ))}
-    </Svg>
   );
 }
 

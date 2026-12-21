@@ -6,6 +6,7 @@ import { CategoryIcon } from '../../components/CategoryIcon';
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
 import { GradientSerif } from '../../components/ui/GradientSerif';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import type { Money } from '../../lib/money';
@@ -36,16 +37,19 @@ function TransactionsBody() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
-          <View style={styles.kicker}>
-            <View style={styles.kickerBar} />
-            <ReceiptText size={13} color={colors.royal} />
-            <AppText weight="bold" style={styles.kickerText}>Transactions</AppText>
+          <PageHeroDecor />
+          <View style={styles.heroCopy}>
+            <View style={styles.kicker}>
+              <View style={styles.kickerBar} />
+              <ReceiptText size={13} color={colors.royal} />
+              <AppText weight="bold" style={styles.kickerText}>Transactions</AppText>
+            </View>
+            <View style={styles.titleRow}>
+              <AppText weight="extrabold" style={styles.h1}>Transaction </AppText>
+              <GradientSerif text="history" size={34} />
+            </View>
+            <AppText style={styles.lead}>Every credit and debit on your wallet, newest first, with the running balance after each entry.</AppText>
           </View>
-          <View style={styles.titleRow}>
-            <AppText weight="extrabold" style={styles.h1}>Transaction </AppText>
-            <GradientSerif text="history" size={34} />
-          </View>
-          <AppText style={styles.lead}>Every credit and debit on your wallet, newest first, with the running balance after each entry.</AppText>
         </View>
 
         <View accessibilityLabel="Transactions" style={styles.card}>
@@ -173,7 +177,8 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { padding: 18, gap: 14, paddingBottom: 32 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8 },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108, gap: 8 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },
   kickerText: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },

@@ -5,6 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
 import { GradientSerif } from '../../components/ui/GradientSerif';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import { formatMoney } from '../../lib/money';
@@ -182,15 +183,18 @@ function InvestmentsBody() {
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.hero}>
-        <View style={styles.kickerRow}>
-          <Briefcase size={13} color={colors.royal} />
-          <AppText weight="bold" style={styles.kicker}>My portfolio</AppText>
+        <PageHeroDecor />
+        <View style={styles.heroCopy}>
+          <View style={styles.kickerRow}>
+            <Briefcase size={13} color={colors.royal} />
+            <AppText weight="bold" style={styles.kicker}>My portfolio</AppText>
+          </View>
+          <View style={styles.titleRow}>
+            <AppText weight="bold" style={styles.heroTitle}>My </AppText>
+            <GradientSerif text="Packages" size={34} />
+          </View>
+          <AppText style={styles.heroDesc}>Package ROI target is the amount times the multiplier. This cycle you can receive up to 4 times the cycle investment. ROI, 5% direct referral income, and level income all count toward that 4X amount.</AppText>
         </View>
-        <View style={styles.titleRow}>
-          <AppText weight="bold" style={styles.heroTitle}>My </AppText>
-          <GradientSerif text="Packages" size={34} />
-        </View>
-        <AppText style={styles.heroDesc}>Package ROI target is the amount times the multiplier. This cycle you can receive up to 4 times the cycle investment. ROI, 5% direct referral income, and level income all count toward that 4X amount.</AppText>
         <View style={styles.heroActions}>
           <Button onPress={() => go('/app/investments/new')}>
             <Plus size={16} color={colors.white} />
@@ -315,7 +319,8 @@ export function InvestmentsScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 18, gap: 16, paddingBottom: 28 },
-  hero: { padding: 20, borderRadius: 22, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
+  hero: { padding: 20, borderRadius: 22, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 },

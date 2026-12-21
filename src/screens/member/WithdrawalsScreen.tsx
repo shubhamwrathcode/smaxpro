@@ -4,6 +4,7 @@ import { AlertCircle, ArrowDownToLine, ChevronLeft, ChevronRight, Plus, RefreshC
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import type { Money } from '../../lib/money';
@@ -54,8 +55,9 @@ function WithdrawalsBody() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
       <View style={styles.hero}>
+        <PageHeroDecor />
         <View style={styles.heroTop}>
-          <View style={styles.flex}>
+          <View style={[styles.flex, styles.heroCopy]}>
             <View style={styles.kicker}>
               <View style={styles.kickerBar} />
               <ArrowDownToLine size={13} color={colors.royal} />
@@ -204,7 +206,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { padding: 18, gap: 14, paddingBottom: 32 },
   flex: { flex: 1, minWidth: 0 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 14 },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 14, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108 },
   heroTop: { flexDirection: 'row' },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kickerBar: { width: 20, height: 2, borderRadius: 2, backgroundColor: colors.royal },

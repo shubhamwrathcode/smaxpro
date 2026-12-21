@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { useQuery } from '../../lib/useQuery';
 import { useMemberNav } from '../../navigation/memberNav';
@@ -49,12 +50,13 @@ function RankBody() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
       <View style={styles.hero}>
+        <PageHeroDecor />
         <Pressable accessibilityRole="button" onPress={() => go('/app/team')} style={styles.back}>
           <ChevronLeft size={16} color={colors.royal} />
           <AppText weight="semibold" style={styles.backText}>My team</AppText>
         </Pressable>
         <View style={styles.heroRow}>
-          <View style={styles.flex}>
+          <View style={[styles.flex, styles.heroCopy]}>
             <View style={styles.kicker}>
               <View style={styles.kickerBar} />
               <Medal size={13} color={colors.royal} />
@@ -262,7 +264,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   loadingText: { color: colors.muted, fontSize: 14 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 12 },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 12, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { color: colors.royal, fontSize: 13 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

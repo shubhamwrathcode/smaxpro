@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDownToLine, ChevronLeft, Clock, ShieldCheck } from 'lucide-react-native';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { AMOUNT_PATTERN, formatMoney, toCents } from '../../lib/money';
 import { useForm } from '../../lib/useForm';
@@ -131,17 +132,20 @@ export function NewWithdrawalScreen() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <Pressable accessibilityRole="button" onPress={() => go('/app/withdrawals')} style={styles.back}>
-            <ChevronLeft size={16} color={colors.royal} />
-            <AppText weight="semibold" style={styles.backText}>Withdrawals</AppText>
-          </Pressable>
-          <View style={styles.kicker}>
-            <View style={styles.kickerBar} />
-            <ArrowDownToLine size={13} color={colors.royal} />
-            <AppText weight="bold" style={styles.kickerText}>New withdrawal</AppText>
+          <PageHeroDecor />
+          <View style={styles.heroCopy}>
+            <Pressable accessibilityRole="button" onPress={() => go('/app/withdrawals')} style={styles.back}>
+              <ChevronLeft size={16} color={colors.royal} />
+              <AppText weight="semibold" style={styles.backText}>Withdrawals</AppText>
+            </Pressable>
+            <View style={styles.kicker}>
+              <View style={styles.kickerBar} />
+              <ArrowDownToLine size={13} color={colors.royal} />
+              <AppText weight="bold" style={styles.kickerText}>New withdrawal</AppText>
+            </View>
+            <AppText weight="extrabold" style={styles.h1}>Cash out your earnings</AppText>
+            <AppText style={styles.lead}>Withdrawals go to a BEP20 wallet you control. A fee applies only on withdrawal. The full amount stays reserved until admin pays it out.</AppText>
           </View>
-          <AppText weight="extrabold" style={styles.h1}>Cash out your earnings</AppText>
-          <AppText style={styles.lead}>Withdrawals go to a BEP20 wallet you control. A fee applies only on withdrawal. The full amount stays reserved until admin pays it out.</AppText>
           <View style={styles.stats}>
             <View style={styles.statRow}>
               <Stat edge label="Available" value={formatMoney(walletData.available)} />
@@ -446,7 +450,8 @@ const styles = StyleSheet.create({
   scroll: { padding: 18, gap: 14, paddingBottom: 32 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   loadingText: { color: colors.muted, fontSize: 14 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8 },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108, gap: 8 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { color: colors.royal, fontSize: 13 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },

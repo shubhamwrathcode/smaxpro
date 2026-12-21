@@ -8,6 +8,7 @@ import { CategoryIcon } from '../../components/CategoryIcon';
 import { Amount, EyeToggle, PrivacyProvider, usePrivacy } from '../../components/portal';
 import { AppText } from '../../components/ui/AppText';
 import { GradientSerif } from '../../components/ui/GradientSerif';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
 import { formatMoney, type Money } from '../../lib/money';
@@ -69,15 +70,18 @@ function WalletBody() {
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <View accessibilityLabel="My Wallet" style={styles.hero}>
-        <View style={styles.kickerRow}>
-          <Wallet size={13} color={colors.royal} />
-          <AppText weight="bold" style={styles.kicker}>My portfolio</AppText>
+        <PageHeroDecor />
+        <View style={styles.heroCopy}>
+          <View style={styles.kickerRow}>
+            <Wallet size={13} color={colors.royal} />
+            <AppText weight="bold" style={styles.kicker}>My portfolio</AppText>
+          </View>
+          <View style={styles.titleRow}>
+            <AppText weight="bold" style={styles.heroTitle}>My </AppText>
+            <GradientSerif text="Wallet" size={34} />
+          </View>
+          <AppText style={styles.heroDesc}>Where your funds are held, and what each balance can be used for.</AppText>
         </View>
-        <View style={styles.titleRow}>
-          <AppText weight="bold" style={styles.heroTitle}>My </AppText>
-          <GradientSerif text="Wallet" size={34} />
-        </View>
-        <AppText style={styles.heroDesc}>Where your funds are held, and what each balance can be used for.</AppText>
         <View style={styles.heroActions}>
           <EyeToggle />
           <Button variant="secondary" onPress={() => go('/app/deposit')}>
@@ -246,6 +250,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
+  heroCopy: { paddingRight: 108 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { color: colors.royal, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 },

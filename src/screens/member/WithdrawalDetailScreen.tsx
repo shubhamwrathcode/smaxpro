@@ -4,6 +4,7 @@ import { AlertCircle, ArrowDownToLine, ChevronLeft, RefreshCw } from 'lucide-rea
 import { Amount, PrivacyProvider } from '../../components/portal';
 import { Alert } from '../../components/ui/Alert';
 import { AppText } from '../../components/ui/AppText';
+import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
 import { formatDate, titleCase } from '../../lib/format';
 import { formatMoney } from '../../lib/money';
@@ -93,17 +94,20 @@ function DetailBody({ id }: { id: string }) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
       <View style={styles.hero}>
-        <Pressable onPress={() => go('/app/withdrawals')} style={styles.back}>
-          <ChevronLeft size={16} color={colors.royal} />
-          <AppText weight="semibold" style={styles.backText}>Withdrawals</AppText>
-        </Pressable>
-        <View style={styles.kicker}>
-          <View style={styles.kickerBar} />
-          <ArrowDownToLine size={13} color={colors.royal} />
-          <AppText weight="bold" style={styles.kickerText}>{w.id}</AppText>
+        <PageHeroDecor />
+        <View style={styles.heroCopy}>
+          <Pressable onPress={() => go('/app/withdrawals')} style={styles.back}>
+            <ChevronLeft size={16} color={colors.royal} />
+            <AppText weight="semibold" style={styles.backText}>Withdrawals</AppText>
+          </Pressable>
+          <View style={styles.kicker}>
+            <View style={styles.kickerBar} />
+            <ArrowDownToLine size={13} color={colors.royal} />
+            <AppText weight="bold" style={styles.kickerText}>{w.id}</AppText>
+          </View>
+          <AppText weight="extrabold" style={styles.h1}>{formatMoney(w.amount)}</AppText>
+          <AppText style={styles.lead}>{w.destination.label} · requested {formatDate(w.createdAt)}</AppText>
         </View>
-        <AppText weight="extrabold" style={styles.h1}>{formatMoney(w.amount)}</AppText>
-        <AppText style={styles.lead}>{w.destination.label} · requested {formatDate(w.createdAt)}</AppText>
         <View style={styles.actions}>
           <StatusBadge status={w.status} />
           {w.status === 'pending' && (
@@ -247,7 +251,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   loadingText: { color: colors.muted, fontSize: 14 },
-  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8 },
+  hero: { borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 20, gap: 8, overflow: 'hidden' },
+  heroCopy: { paddingRight: 108, gap: 8 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { color: colors.royal, fontSize: 13 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
