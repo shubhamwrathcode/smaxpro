@@ -1,13 +1,22 @@
 import type { CreatedInvestment, DashboardSummary, DepositAddress, DepositCurrency, DepositPage, DirectPage, EarningCyclePage, EarningPage, EarningSummary, InvestmentDetail, InvestmentPage, LedgerPage, NotificationPage, PackageList, PlanDetails, PlanQuote, RankSnapshot, TeamChild, TeamOverview, TransferConfig, TransferItem, TransferPage, VerifyDepositResult, WalletSummary, WithdrawalConfig, WithdrawalItem, WithdrawalPage, WithdrawalPreview } from '../member';
-import { request, setAccessToken } from './client';
+import {
+  applySession,
+  clearSession,
+  getAccessToken,
+  refreshSession,
+  request,
+  type SessionTokens,
+} from './client';
+import { readRefreshToken } from './sessionStore';
 
 const get = (path: string, query?: Record<string, string | number | boolean | null | undefined>) =>
   request('GET', path, { query });
-const post = (path: string, body?: unknown) => request('POST', path, { body });
+const post = (path: string, body?: unknown, skipAuthRetry?: boolean) =>
+  request('POST', path, { body, skipAuthRetry });
 const patch = (path: string, body?: unknown) => request('PATCH', path, { body });
 const put = (path: string, body?: unknown) => request('PUT', path, { body });
 
-type Session = { accessToken?: string; user: MemberUser };
+type Session = SessionTokens & { user: MemberUser };
 
 export type MemberUser = {
   id?: string;
@@ -51,16 +60,17 @@ export const httpApi = {
     }) => post('/auth/register', body) as Promise<RegisterResult>,
     login: async (body: { userId: string; password: string }) => {
       const data = (await post('/auth/login', body)) as Session;
-      if (data?.accessToken) setAccessToken(data.accessToken);
+      await applySession(data);
       return data;
     },
     demoLogin: (_kind?: 'active' | 'fresh'): Promise<{ user: MemberUser }> =>
       Promise.reject(new Error('Demo login is only available in demo mode.')),
     logout: async () => {
+      const refreshToken = await readRefreshToken();
       try {
-        await post('/auth/logout');
+        await post('/auth/logout', refreshToken ? { refreshToken } : {}, true);
       } finally {
-        setAccessToken(null);
+        await clearSession();
       }
       return { ok: true };
     },
@@ -74,13 +84,26 @@ export const httpApi = {
       confirmPassword: string;
     }) => post('/auth/reset-password', body),
     me: async () => {
+      // After a reload the in-memory access token is gone. Restore it from the
+      // stored refresh token before asking who is signed in.
+      if (!getAccessToken()) {
+        try {
+          await refreshSession();
+        } catch {
+          // No stored refresh token and no refresh cookie. /auth/me decides if the session is gone.
+        }
+      }
       try {
         return (await get('/auth/me')) as MemberUser;
       } catch (e) {
         const status = (e as { status?: number }).status;
         if (status !== 401) throw e;
-        const refreshed = (await post('/auth/refresh')) as { accessToken: string };
-        setAccessToken(refreshed.accessToken);
+        try {
+          await refreshSession();
+        } catch (refreshErr) {
+          await clearSession();
+          throw refreshErr;
+        }
         return (await get('/auth/me')) as MemberUser;
       }
     },

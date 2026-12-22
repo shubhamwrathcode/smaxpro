@@ -1,5 +1,6 @@
 /** Design tokens copied from the website (`src/styles.css` and `landing.css`). */
 export const colors = {
+  blue:"#1854c7",
   bg: '#fafbfd',
   surface: '#ffffff',
   border: '#e7eaf1',

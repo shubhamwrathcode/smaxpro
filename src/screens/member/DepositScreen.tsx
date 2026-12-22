@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { AlertCircle, AlertTriangle, Check, ChevronLeft, ChevronRight, Copy, Landmark, RefreshCw, Wallet } from 'lucide-react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { AlertCircle, AlertTriangle, Check, Copy, Landmark, RefreshCw, Wallet } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
 import { Alert } from '../../components/ui/Alert';
@@ -8,31 +8,25 @@ import { AppText } from '../../components/ui/AppText';
 import { GradientSerif } from '../../components/ui/GradientSerif';
 import { PageHeroDecor } from '../../components/ui/PageHeroDecor';
 import { Button } from '../../components/ui/Button';
-import { formatDate } from '../../lib/format';
 import { formatMoney } from '../../lib/money';
 import { invalidate, useQuery } from '../../lib/useQuery';
 import { useMemberNav } from '../../navigation/memberNav';
 import { api, isDemoMode } from '../../services';
 import { errorMessage } from '../../services/errors';
-import type { Bep20Deposit, DepositPage } from '../../services/member';
 import { colors } from '../../theme/colors';
+import { DepositHistoryTable, DepositQueryBody } from './depositHistoryUi';
 
-function shortHash(value?: string | null, head = 8, tail = 6) {
-  const s = String(value || '');
-  if (s.length <= head + tail + 1) return s || '—';
-  return `${s.slice(0, head)}…${s.slice(-tail)}`;
-}
+const PREVIEW_COUNT = 2;
 
 export function DepositScreen() {
   const { go } = useMemberNav();
-  const [depPage, setDepPage] = useState(1);
   const [copied, setCopied] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyNote, setVerifyNote] = useState<{ tone: 'success' | 'info' | 'danger'; text: string } | null>(null);
 
   const addressQ = useQuery(['wallet', 'deposit-address'], () => api.wallet.depositAddress());
   const currenciesQ = useQuery(['wallet', 'deposit-currencies'], () => api.wallet.depositCurrencies());
-  const depositsQ = useQuery(['wallet', 'bep20-deposits', depPage], () => api.wallet.bep20Deposits({ page: depPage }));
+  const depositsQ = useQuery(['wallet', 'bep20-deposits', 1], () => api.wallet.bep20Deposits({ page: 1 }));
   const summary = useQuery(['wallet', 'summary'], () => api.wallet.summary());
 
   const address = addressQ.data?.address || '';
@@ -79,7 +73,7 @@ export function DepositScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
       <View style={styles.hero}>
-        <PageHeroDecor />
+        <PageHeroDecor  isIcon={false}/>
         <View style={styles.heroCopy}>
           <View style={styles.kicker}>
             <View style={styles.kickerBar} />
@@ -175,9 +169,16 @@ export function DepositScreen() {
         </View>
       </View>
 
-      <AppText weight="bold" style={styles.section}>Deposit history</AppText>
+      <View style={styles.sectionHead}>
+        <AppText weight="bold" style={styles.section}>Deposit history</AppText>
+        {depositsQ.data && (depositsQ.data.total > PREVIEW_COUNT || depositsQ.data.items.length > PREVIEW_COUNT) ? (
+          <Pressable accessibilityRole="button" onPress={() => go('/app/deposit/history')} hitSlop={8}>
+            <AppText weight="semibold" style={styles.viewAll}>View all</AppText>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={styles.card}>
-        <QueryBody
+        <DepositQueryBody
           loading={depositsQ.loading && !depositsQ.data}
           error={depositsQ.error && !depositsQ.data ? depositsQ.error : null}
           onRetry={depositsQ.refetch}
@@ -190,43 +191,18 @@ export function DepositScreen() {
               <AppText style={styles.emptyBody}>Credited BEP20 transfers appear here after Verify.</AppText>
             </View>
           ) : depositsQ.data ? (
-            <DepositList data={depositsQ.data} onPage={setDepPage} />
+            <>
+              <DepositHistoryTable items={depositsQ.data.items.slice(0, PREVIEW_COUNT)} />
+              {(depositsQ.data.total > PREVIEW_COUNT || depositsQ.data.items.length > PREVIEW_COUNT) ? (
+                <Pressable accessibilityRole="button" onPress={() => go('/app/deposit/history')} style={styles.more}>
+                  <AppText weight="semibold" style={styles.viewAll}>View all deposits</AppText>
+                </Pressable>
+              ) : null}
+            </>
           ) : null}
-        </QueryBody>
+        </DepositQueryBody>
       </View>
     </ScrollView>
-  );
-}
-
-function DepositList({ data, onPage }: { data: DepositPage; onPage: (page: number) => void }) {
-  return (
-    <>
-      {data.items.map(item => <DepositRow key={item.id} item={item} />)}
-      <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onChange={onPage} />
-    </>
-  );
-}
-
-function DepositRow({ item }: { item: Bep20Deposit }) {
-  const hash = item.transactionHash;
-  return (
-    <View style={styles.entry}>
-      <Row label="Date" value={formatDate(item.createdAt, true)} />
-      <Row label="Asset" value={`${item.shortName || 'USDT'} · ${item.chain || 'BEP20'}`} />
-      <Row label="Amount" value={formatMoney(item.amount)} strong />
-      <View style={styles.field}>
-        <AppText style={styles.fieldLabel}>Transaction hash</AppText>
-        {hash ? (
-          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`https://bscscan.com/tx/${hash}`)}>
-            <AppText weight="semibold" style={styles.hash}>{shortHash(hash)}</AppText>
-          </Pressable>
-        ) : <AppText weight="semibold" style={styles.mutedValue}>—</AppText>}
-      </View>
-      <View style={styles.field}>
-        <AppText style={styles.fieldLabel}>Status</AppText>
-        <View style={styles.badge}><AppText weight="semibold" style={styles.badgeText}>Credited</AppText></View>
-      </View>
-    </View>
   );
 }
 
@@ -269,15 +245,6 @@ function Stat({ label, value, hint, edge }: { label: string; value: string; hint
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <View style={styles.field}>
-      <AppText style={styles.fieldLabel}>{label}</AppText>
-      <AppText weight={strong ? 'bold' : 'semibold'} style={styles.fieldValue}>{value}</AppText>
-    </View>
-  );
-}
-
 function QueryBody({ loading, error, onRetry, empty, children }: {
   loading: boolean;
   error: unknown;
@@ -288,20 +255,6 @@ function QueryBody({ loading, error, onRetry, empty, children }: {
   if (loading) return <Bones />;
   if (error && empty) return <ErrorState error={error} onRetry={onRetry} />;
   return <>{children}</>;
-}
-
-function Pagination({ page, pageSize, total, onChange }: { page: number; pageSize: number; total: number; onChange: (next: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / (pageSize || 1)));
-  if (pages <= 1) return null;
-  return (
-    <View accessibilityLabel="Pagination" style={styles.pager}>
-      <AppText style={styles.pagerMeta}>Page {page} of {pages} · {total} items</AppText>
-      <View style={styles.pagerBtns}>
-        <Button variant="secondary" disabled={page <= 1} onPress={() => onChange(page - 1)}><ChevronLeft size={16} color={colors.ink} /></Button>
-        <Button variant="secondary" disabled={page >= pages} onPress={() => onChange(page + 1)}><ChevronRight size={16} color={colors.ink} /></Button>
-      </View>
-    </View>
-  );
 }
 
 function Bones() {
@@ -374,22 +327,14 @@ const styles = StyleSheet.create({
   addr: { marginTop: 14, marginBottom: 12, padding: 12, borderRadius: 14, backgroundColor: '#f7f9fc', borderWidth: 1, borderColor: colors.border, color: colors.ink, fontSize: 13, textAlign: 'center' },
   warn: { flexDirection: 'row', gap: 10, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: '#fff8eb', borderWidth: 1, borderColor: '#fde4b0' },
   warnText: { flex: 1, color: '#7a4a06', fontSize: 13, lineHeight: 19 },
-  section: { color: colors.ink, fontSize: 18, marginTop: 6 },
-  entry: { paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.border },
-  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  fieldLabel: { color: colors.muted, fontSize: 13 },
-  fieldValue: { color: colors.ink, fontSize: 14, textAlign: 'right', flexShrink: 1 },
-  mutedValue: { color: colors.subtle, fontSize: 13 },
-  hash: { color: colors.royal, fontSize: 13 },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: colors.successSoft },
-  badgeText: { color: colors.success, fontSize: 12 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  section: { color: colors.ink, fontSize: 18 },
+  viewAll: { color: colors.royal, fontSize: 14 },
+  more: { alignItems: 'center', paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border },
   empty: { alignItems: 'center', padding: 24, gap: 8 },
   emptyIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef4ff' },
   emptyTitle: { color: colors.ink, fontSize: 16, textAlign: 'center' },
   emptyBody: { color: colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: 12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
-  pagerMeta: { flex: 1, color: colors.muted, fontSize: 13 },
-  pagerBtns: { flexDirection: 'row', gap: 6 },
   bones: { padding: 16, gap: 10 },
   bone: { height: 18, borderRadius: 8, backgroundColor: '#eef1f6' },
   state: { alignItems: 'center', padding: 22, gap: 8 },

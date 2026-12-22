@@ -642,7 +642,7 @@ function DashboardBody() {
             Share your referral link. Each qualifying direct unlocks {plan.data?.levels?.levelsPerQualifyingDirect ?? 2} levels after their first paid package activation.
           </AppText>
           <Button variant="secondary" onPress={() => open('/app/team')}>Open referral program</Button>
-          {sum.data && (
+          {sum?.data && (
             <AppText style={styles.cap}>
               4X cap {sum.data?.cap?.usedPercent}% used ({formatMoney(sum.data?.cap?.used)} of {formatMoney(sum.data?.cap?.limit)}). The cap is enforced.
             </AppText>

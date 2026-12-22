@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { clearQueryCache } from '../lib/useQuery';
 import { api } from '../services';
 import type { MemberUser } from '../services/http';
+import { onSessionExpired } from '../services/http/client';
 type Status = 'loading' | 'authenticated' | 'anonymous';
 
 type AuthValue = {
@@ -21,6 +22,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    onSessionExpired(() => {
+      if (!active) return;
+      clearQueryCache();
+      setUser(null);
+      setStatus('anonymous');
+    });
     api.auth
       .me()
       .then(next => {
@@ -37,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     return () => {
       active = false;
+      onSessionExpired(null);
     };
   }, []);
 

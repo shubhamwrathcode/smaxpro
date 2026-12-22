@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   BackHandler,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,10 +17,11 @@ import { ChevronDown, LogOut, Menu } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Brand } from '../components/Brand';
 import { AppText } from '../components/ui/AppText';
-import { PortalButtons } from '../components/ui/Button';
+import { Button, PortalButtons } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
 import { useQuery } from '../lib/useQuery';
 import { DashboardScreen } from '../screens/member/DashboardScreen.tsx';
+import { DepositHistoryScreen } from '../screens/member/DepositHistoryScreen.tsx';
 import { DepositScreen } from '../screens/member/DepositScreen.tsx';
 import { EarningsScreen } from '../screens/member/EarningsScreen.tsx';
 import { InvestmentDetailScreen } from '../screens/member/InvestmentDetailScreen.tsx';
@@ -63,6 +65,7 @@ function backTarget(path: string) {
   if (/^\/app\/investments\/(?!new$)[^/]+$/.test(path)) return '/app/investments';
   if (/^\/app\/withdrawals\/(?!new$)[^/]+$/.test(path) || path === '/app/withdrawals/new') return '/app/withdrawals';
   if (path.startsWith('/app/support/')) return '/app/support';
+  if (path === '/app/deposit/history') return '/app/deposit';
   return '/app/dashboard';
 }
 
@@ -96,6 +99,8 @@ function MemberFrame() {
   const title = screenTitle(path, current, customTitle);
   const slide = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     if (menuOpen) setShown(true);
@@ -112,6 +117,10 @@ function MemberFrame() {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (confirmLogout) {
+        if (!signingOut) setConfirmLogout(false);
+        return true;
+      }
       if (menuOpen) {
         setMenuOpen(false);
         return true;
@@ -123,7 +132,18 @@ function MemberFrame() {
       return false;
     });
     return () => sub.remove();
-  }, [menuOpen, path, go, setMenuOpen]);
+  }, [confirmLogout, signingOut, menuOpen, path, go, setMenuOpen]);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+      setConfirmLogout(false);
+    }
+  }
 
   const initials = (user?.name || '?')
     .split(' ')
@@ -176,6 +196,8 @@ function MemberFrame() {
             <EarningsScreen />
           ) : path === '/app/transactions' ? (
             <TransactionsScreen />
+          ) : path === '/app/deposit/history' ? (
+            <DepositHistoryScreen />
           ) : path === '/app/deposit' ? (
             <DepositScreen />
           ) : path === '/app/transfer' ? (
@@ -286,7 +308,7 @@ function MemberFrame() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Sign out"
-                  onPress={() => logout()}
+                  onPress={() => setConfirmLogout(true)}
                   style={styles.signOut}
                 >
                   <LogOut size={17} color={colors.muted} />
@@ -296,6 +318,44 @@ function MemberFrame() {
           </Animated.View>
         </View>
       </SafeAreaView>
+      <Modal
+        visible={confirmLogout}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!signingOut) setConfirmLogout(false);
+        }}
+      >
+        <View style={styles.logoutScrim}>
+          <Pressable
+            accessibilityLabel="Cancel sign out"
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              if (!signingOut) setConfirmLogout(false);
+            }}
+          />
+          <View style={styles.logoutCard}>
+            <View style={styles.logoutIcon}>
+              <LogOut size={20} color={colors.royal} />
+            </View>
+            <AppText weight="bold" style={styles.logoutTitle}>Sign out?</AppText>
+            <AppText style={styles.logoutBody}>Are you sure you want to log out?</AppText>
+            <View style={styles.logoutActions}>
+              <Button
+                variant="secondary"
+                disabled={signingOut}
+                onPress={() => setConfirmLogout(false)}
+                style={styles.logoutAction}
+              >
+                Cancel
+              </Button>
+              <Button loading={signingOut} onPress={signOut} style={styles.logoutAction}>
+                Log out
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </PortalButtons>
   );
 }
@@ -558,4 +618,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  logoutScrim: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    backgroundColor: 'rgba(11, 20, 48, 0.42)',
+  },
+  logoutCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: colors.white,
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 18,
+    alignItems: 'center',
+  },
+  logoutIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#eef4ff',
+    marginBottom: 12,
+  },
+  logoutTitle: { color: colors.ink, fontSize: 20 },
+  logoutBody: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  logoutActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 18,
+    alignSelf: 'stretch',
+  },
+  logoutAction: { flex: 1 },
 });

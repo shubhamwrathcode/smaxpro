@@ -33,7 +33,7 @@ export const NAV: { group: string; items: MenuItem[] }[] = [
   ] },
   { group: 'Rewards', items: [{ to: '/app/earnings', label: 'Reward History', icon: Coins }] },
   { group: 'Transactions', items: [
-    { to: '/app/deposit', label: 'Deposit', icon: ArrowDownToLine },
+    { to: '/app/deposit', label: 'Deposit', icon: ArrowDownToLine, match: path => path === '/app/deposit' || path.startsWith('/app/deposit/'), detail: 'Deposit history' },
     { to: '/app/transfer', label: 'Transfer', icon: ArrowLeftRight },
     { to: '/app/withdrawals/new', label: 'Withdraw', icon: ArrowUpFromLine },
     { to: '/app/withdrawals', label: 'Withdrawals', icon: History, match: path => starts('/app/withdrawals')(path) && path !== '/app/withdrawals/new', detail: 'Withdrawal details' },

@@ -21,6 +21,7 @@ import { api } from '../../services';
 import { errorMessage } from '../../services/errors';
 import type { TeamChild } from '../../services/member';
 import { colors } from '../../theme/colors';
+import { GradientSerif } from '../../components/ui/GradientSerif';
 
 const AUTO_DEPTH = 10;
 const MAX_NODES = 400;
@@ -279,7 +280,14 @@ function NetworkBody() {
             <NetIcon size={13} color={colors.royal} />
             <AppText weight="bold" style={styles.kickerText}>My network</AppText>
           </View>
-          <AppText weight="extrabold" style={styles.h1}>Network <AppText serif style={styles.em}>tree</AppText></AppText>
+          <View style={{  flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <AppText weight="extrabold" style={styles.h1}>Network {""}
+            
+            {/* <AppText serif style={styles.em}>tree</AppText> */}
+            </AppText>
+            <GradientSerif text="tree" size={34} />
+          </View>
+       
           <AppText style={styles.lead}>Your full sponsor tree, with you at the top. Each row below is one more level of referrals.</AppText>
         </View>
         {!!overview.data && (
